@@ -30,6 +30,7 @@ import { resetUserE2EEncriptionKey } from '../../../../server/lib/resetUserE2EKe
 import { sendWelcomeEmail } from '../../../../server/lib/sendWelcomeEmail';
 import { saveUserPreferences } from '../../../../server/methods/saveUserPreferences';
 import { getUserForCheck, emailCheck } from '../../../2fa/server/code';
+import { TOTPCheck } from '../../../2fa/server/code/TOTPCheck';
 import { resetTOTP } from '../../../2fa/server/functions/resetTOTP';
 import { hasPermissionAsync } from '../../../authorization/server/functions/hasPermission';
 import {
@@ -124,6 +125,50 @@ API.v1.addRoute(
 			}
 
 			return API.v1.success({ user });
+		},
+	},
+);
+
+// Commercial administration uses a fresh TOTP, never an email/password fallback.
+const fansclubeTotpAttempts = new Map<string, { count: number; expires: number }>();
+
+API.v1.addRoute(
+	'fansclube.verifyOwnerTotp',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 20, intervalTimeInMS: 60000 } },
+	{
+		async get() {
+			const user = await getUserForCheck(this.userId);
+			const enabled = !!user && settings.get('Accounts_TwoFactorAuthentication_Enabled') === true && new TOTPCheck().isEnabled(user);
+			this.response.setHeader('Cache-Control', 'no-store');
+			return API.v1.success({ enabled, userId: this.userId });
+		},
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store');
+			const user = await getUserForCheck(this.userId);
+			const check = new TOTPCheck();
+			if (!user || settings.get('Accounts_TwoFactorAuthentication_Enabled') !== true || !check.isEnabled(user)) {
+				throw new Meteor.Error('fansclube-totp-not-enabled');
+			}
+			const code = this.request.headers['x-2fa-code'];
+			if (typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) {
+				throw new Meteor.Error('totp-required');
+			}
+			const now = Date.now();
+			for (const [id, entry] of fansclubeTotpAttempts) {
+				if (entry.expires <= now) {
+					fansclubeTotpAttempts.delete(id);
+				}
+			}
+			const entry = fansclubeTotpAttempts.get(this.userId) ?? { count: 0, expires: now + 300000 };
+			if (entry.count >= 5) {
+				throw new Meteor.Error('totp-max-attempts');
+			}
+			entry.count += 1;
+			fansclubeTotpAttempts.set(this.userId, entry);
+			if (!(await check.verify(user, code))) {
+				throw new Meteor.Error('totp-invalid');
+			}
+			return API.v1.success({ verified: true, userId: this.userId });
 		},
 	},
 );
