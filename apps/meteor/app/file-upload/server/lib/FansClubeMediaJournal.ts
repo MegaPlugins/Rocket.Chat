@@ -61,6 +61,10 @@ export class FansClubeMediaJournal {
 		if (result.modifiedCount !== 1) throw new Error('Media publication conflict');
 	}
 
+	static async findByFinalId(finalId: string): Promise<MediaUploadRecord | null> {
+		return this.collection().findOne({ finalId });
+	}
+
 	static async fail(record: MediaUploadRecord): Promise<void> {
 		await this.collection().updateOne(
 			{ _id: record._id, finalId: record.finalId, state: 'finalizing' },
