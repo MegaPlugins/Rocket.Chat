@@ -1,0 +1,110 @@
+import type { IUpload } from '@rocket.chat/core-typings';
+import { Messages, Subscriptions, Uploads, Users } from '@rocket.chat/models';
+
+import { canAccessRoomIdAsync } from '../../../authorization/server/functions/canAccessRoom';
+import { canSendMessageAsync } from '../../../authorization/server/functions/canSendMessage';
+import { applyAirGappedRestrictionsValidation } from '../../../license/server/airGappedRestrictionsWrapper';
+import { settings } from '../../../settings/server';
+import { executeSendMessage } from '../../../lib/server/methods/sendMessage';
+import { FileUpload } from './FileUpload';
+import { FansClubeMediaJournal, type MediaUploadRecord } from './FansClubeMediaJournal';
+import { FansClubeStorageManagement } from './FansClubeStorageManagement';
+
+export const externalStore = 'FansClubeExternal:Uploads';
+
+async function authorize(userId: string, roomId: string, write: boolean): Promise<void> {
+	const user = await Users.findOneById(userId);
+	if (!user?.active || !user.username || user.type !== 'user' ||
+		!(await Subscriptions.findOneByRoomIdAndUserId(roomId, userId)) ||
+		!(await canAccessRoomIdAsync(roomId, userId))) throw new Error('Media access denied');
+	if (write) {
+		const room = await canSendMessageAsync(roomId, { uid: userId, username: user.username, type: user.type });
+		if (room.encrypted || room.t !== 'c') throw new Error('Unsupported media room');
+	}
+}
+
+async function validate(record: Pick<MediaUploadRecord, 'roomId' | 'userId' | 'name' | 'type' | 'bytes'>) {
+	await authorize(record.userId, record.roomId, true);
+	// Direct uploads cannot provide the original buffer to pre-upload hooks or EXIF processing.
+	// Restrict this initial path to MP4; native images and encrypted rooms remain unchanged.
+	if (record.type !== 'video/mp4' || !Number.isSafeInteger(record.bytes) || record.bytes < 1 || record.bytes > 100 * 1024 * 1024 ||
+		!record.name || record.name.length > 200 || /[\x00-\x1f\x7f/\\]/.test(record.name)) throw new Error('Unsupported media');
+	if (settings.get('Message_Attachments_Strip_Exif')) throw new Error('Direct upload unavailable while EXIF processing is enabled');
+	if (!(await FileUpload.validateFileUpload({ _id: 'pending', rid: record.roomId, userId: record.userId, name: record.name, type: record.type, size: record.bytes }))) {
+		throw new Error('Media upload denied');
+	}
+}
+
+export class FansClubeMediaService {
+	static async begin(userId: string, roomId: string, name: string, type: string, bytes: number) {
+		await validate({ userId, roomId, name, type, bytes });
+		const manager = FansClubeStorageManagement.fromMountedSecrets();
+		const { ownerId, storageId, storage } = await manager.resolveRoomStorage(roomId);
+		const record = await FansClubeMediaJournal.create({ userId, roomId, name, type, bytes, ownerId, storageId });
+		const url = await storage.createStagedUploadUrl(roomId, record._id, type, bytes);
+		return { uploadId: record._id, url, expiresIn: 300, headers: { 'Content-Type': type } };
+	}
+
+	static async confirm(userId: string, roomId: string, uploadId: string, caption: string) {
+		await authorize(userId, roomId, true);
+		const prior = await FansClubeMediaJournal.find(uploadId, userId, roomId);
+		if (!prior) throw new Error('Upload unavailable');
+		const existing = await Messages.findOneById(prior.messageId);
+		if (existing?.rid === roomId && existing.u._id === userId && existing.file?._id === prior.finalId) {
+			if (prior.state === 'finalizing') await FansClubeMediaJournal.publish(prior);
+			return { messageId: prior.messageId };
+		}
+		await validate(prior);
+		const manager = FansClubeStorageManagement.fromMountedSecrets();
+		const current = await manager.resolveRoomStorage(roomId);
+		if (current.ownerId !== prior.ownerId) throw new Error('Media ownership changed');
+		const { storage } = await manager.resolveMediaStorage(prior.ownerId, prior.storageId);
+		const record = await FansClubeMediaJournal.claim(uploadId, userId, roomId);
+		if (!record) throw new Error('Upload already claimed or expired');
+		try {
+			await storage.finalizeStagedUpload(roomId, uploadId, record.finalId, record.type, record.bytes);
+			await authorize(userId, roomId, true);
+			const path = FileUpload.getPath(record.finalId + '/' + encodeURIComponent(record.name));
+			const file: IUpload = {
+				_id: record.finalId, rid: roomId, userId, name: record.name, type: record.type, size: record.bytes,
+				store: externalStore, path, url: path, complete: true, uploading: false, progress: 1, typeGroup: 'video', uploadedAt: new Date(),
+			};
+			await Uploads.insertOne(file);
+			const ref = { _id: file._id, name: record.name, type: record.type, size: record.bytes, format: '' };
+			await applyAirGappedRestrictionsValidation(() => executeSendMessage(userId, {
+				_id: record.messageId, rid: roomId, msg: caption, groupable: false, file: ref, files: [ref],
+				attachments: [{ type: 'file', title: record.name, title_link: path, title_link_download: true,
+					video_url: path, video_type: record.type, video_size: record.bytes }],
+			}));
+			const message = await Messages.findOneById(record.messageId);
+			if (!message || message.rid !== roomId || message.u._id !== userId || message.file?._id !== record.finalId) throw new Error('Media message not published');
+			await FansClubeMediaJournal.publish(record);
+			try { await storage.deleteStagedUpload(roomId, uploadId); } catch { /* durable cleanup still required */ }
+			return { messageId: record.messageId };
+		} catch {
+			// Do not retry an ambiguous copy or delete a potentially published file.
+			// Keep the durable claim for reconciliation by message ID.
+			throw new Error('Media finalization incomplete');
+		}
+	}
+
+	static async download(userId: string, fileId: string) {
+		const record = await FansClubeMediaJournal.findByFinalId(fileId);
+		if (!record || record.state !== 'published') throw new Error('Media unavailable');
+		await authorize(userId, record.roomId, false);
+		const file = await Uploads.findOneById(fileId);
+		const message = await Messages.findOneById(record.messageId);
+		if (!file || file.store !== externalStore || file.rid !== record.roomId || !message ||
+			message.rid !== record.roomId || message.file?._id !== fileId || message._hidden) throw new Error('Media unavailable');
+		const { storage } = await FansClubeStorageManagement.fromMountedSecrets().resolveMediaStorage(record.ownerId, record.storageId);
+		return storage.createDownloadUrl(record.roomId, fileId);
+	}
+
+	static async remove(fileId: string): Promise<void> {
+		const record = await FansClubeMediaJournal.findByFinalId(fileId);
+		if (!record) throw new Error('Media identity unavailable');
+		const { storage } = await FansClubeStorageManagement.fromMountedSecrets().resolveMediaStorage(record.ownerId, record.storageId);
+		await storage.deleteObject(record.roomId, fileId);
+		await Uploads.deleteFile(fileId);
+	}
+}
