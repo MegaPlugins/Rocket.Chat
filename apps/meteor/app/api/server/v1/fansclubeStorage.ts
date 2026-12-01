@@ -2,6 +2,7 @@ import { Meteor } from 'meteor/meteor';
 
 import { FansClubeStorageManagement } from '../../../file-upload/server/lib/FansClubeStorageManagement';
 import type { StorageConfig } from '../../../file-upload/server/lib/FansClubeObjectStorage';
+import { FansClubeMediaService } from '../../../file-upload/server/lib/FansClubeMediaService';
 import { API } from '../api';
 
 function invalid(): never {
@@ -97,6 +98,59 @@ API.v1.addRoute(
 			if (!/^[A-Za-z0-9_-]{1,128}$/.test(storageId)) return invalid();
 			await safe(() => FansClubeStorageManagement.fromMountedSecrets().setDefault(this.userId, id, storageId));
 			return API.v1.success();
+		},
+	},
+);
+
+function mediaId(value: unknown): string {
+	const id = string(value, 128);
+	if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return invalid();
+	return id;
+}
+
+API.v1.addRoute(
+	'fansclube.media.begin',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 10, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store, private');
+			const body = parse(this.bodyParams, ['roomId', 'name', 'type', 'bytes']);
+			const roomId = mediaId(body.roomId);
+			const name = string(body.name, 200);
+			const type = string(body.type, 80);
+			const bytes = body.bytes;
+			if (typeof bytes !== 'number' || !Number.isSafeInteger(bytes)) return invalid();
+			return API.v1.success(await safe(() => FansClubeMediaService.begin(this.userId, roomId, name, type, bytes)));
+		},
+	},
+);
+
+API.v1.addRoute(
+	'fansclube.media.confirm',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 10, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store, private');
+			const body = parse(this.bodyParams, ['roomId', 'uploadId', 'caption']);
+			const roomId = mediaId(body.roomId);
+			const uploadId = mediaId(body.uploadId);
+			const caption = body.caption ?? '';
+			if (typeof caption !== 'string' || caption.length > 10000) return invalid();
+			return API.v1.success(await safe(() => FansClubeMediaService.confirm(this.userId, roomId, uploadId, caption)));
+		},
+	},
+);
+
+API.v1.addRoute(
+	'fansclube.media.download',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 60, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store, private');
+			const body = parse(this.bodyParams, ['fileId']);
+			const fileId = mediaId(body.fileId);
+			const url = await safe(() => FansClubeMediaService.download(this.userId, fileId));
+			return API.v1.success({ url, expiresIn: 300 });
 		},
 	},
 );
