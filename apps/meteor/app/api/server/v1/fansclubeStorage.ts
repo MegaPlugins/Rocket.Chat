@@ -1,0 +1,102 @@
+import { Meteor } from 'meteor/meteor';
+
+import { FansClubeStorageManagement } from '../../../file-upload/server/lib/FansClubeStorageManagement';
+import type { StorageConfig } from '../../../file-upload/server/lib/FansClubeObjectStorage';
+import { API } from '../api';
+
+function invalid(): never {
+	throw new Meteor.Error('fansclube-storage-invalid-request');
+}
+
+function parse(input: unknown, keys: string[]): Record<string, unknown> {
+	if (!input || typeof input !== 'object' || Array.isArray(input)) return invalid();
+	const body = input as Record<string, unknown>;
+	if (Object.keys(body).some((key) => !keys.includes(key))) return invalid();
+	return body;
+}
+
+function botId(value: unknown): number {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 2147483647) return invalid();
+	return value;
+}
+
+function string(value: unknown, max: number): string {
+	if (typeof value !== 'string' || !value.trim() || value.length > max || /[\x00-\x1f\x7f]/.test(value)) return invalid();
+	return value;
+}
+
+function config(input: unknown): StorageConfig {
+	const body = parse(input, ['provider', 'bucket', 'accessKeyId', 'secretAccessKey', 'accountId', 'region']);
+	const provider = body.provider;
+	if (provider !== 'r2' && provider !== 's3') return invalid();
+	const common = {
+		bucket: string(body.bucket, 63),
+		accessKeyId: string(body.accessKeyId, 256),
+		secretAccessKey: string(body.secretAccessKey, 512),
+	};
+	if (provider === 'r2') {
+		if ('region' in body) return invalid();
+		const accountId = string(body.accountId, 32);
+		if (!/^[a-f0-9]{32}$/.test(accountId)) return invalid();
+		return { ...common, provider, accountId };
+	}
+	if ('accountId' in body) return invalid();
+	const region = string(body.region, 40);
+	if (!/^[a-z]{2}(-[a-z]+)+-[0-9]+$/.test(region)) return invalid();
+	return { ...common, provider, region };
+}
+
+// Do not expose upstream errors, credentials, encrypted envelopes or signed URLs in management responses.
+async function safe<T>(operation: () => Promise<T>): Promise<T> {
+	try {
+		return await operation();
+	} catch {
+		throw new Meteor.Error('fansclube-storage-operation-failed');
+	}
+}
+
+API.v1.addRoute(
+	'fansclube.storage.list',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 20, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store');
+			const body = parse(this.bodyParams, ['botId']);
+			const id = botId(body.botId);
+			const result = await safe(() => FansClubeStorageManagement.fromMountedSecrets().list(this.userId, id));
+			return API.v1.success({ defaultId: result.defaultId, records: result.records.map(({ ownerId: _ownerId, ...record }) => record) });
+		},
+	},
+);
+
+API.v1.addRoute(
+	'fansclube.storage.register',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 5, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store');
+			const body = parse(this.bodyParams, ['botId', 'label', 'config']);
+			const id = botId(body.botId);
+			const label = string(body.label, 100);
+			const settings = config(body.config);
+			const { ownerId: _ownerId, ...record } = await safe(() => FansClubeStorageManagement.fromMountedSecrets().register(this.userId, id, label, settings));
+			return API.v1.success({ record });
+		},
+	},
+);
+
+API.v1.addRoute(
+	'fansclube.storage.setDefault',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 10, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store');
+			const body = parse(this.bodyParams, ['botId', 'storageId']);
+			const id = botId(body.botId);
+			const storageId = string(body.storageId, 128);
+			if (!/^[A-Za-z0-9_-]{1,128}$/.test(storageId)) return invalid();
+			await safe(() => FansClubeStorageManagement.fromMountedSecrets().setDefault(this.userId, id, storageId));
+			return API.v1.success();
+		},
+	},
+);
