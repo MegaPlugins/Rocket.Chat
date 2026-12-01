@@ -52,6 +52,7 @@ export class FansClubeMediaService {
 		const existing = await Messages.findOneById(prior.messageId);
 		if (existing?.rid === roomId && existing.u._id === userId && existing.file?._id === prior.finalId) {
 			if (prior.state === 'finalizing') await FansClubeMediaJournal.publish(prior);
+			else if (prior.state !== 'published') throw new Error('Media unavailable');
 			return { messageId: prior.messageId };
 		}
 		await validate(prior);
@@ -100,11 +101,47 @@ export class FansClubeMediaService {
 		return storage.createDownloadUrl(record.roomId, fileId);
 	}
 
+	/** Recover proven publications; ambiguous missing messages are quarantined, never
+	 * republished or destructively cleaned while a delayed writer could still exist.
+	 */
+	static async cleanup(): Promise<void> {
+		for (const record of await FansClubeMediaJournal.cleanupCandidates(new Date())) {
+			try {
+				if (record.state === 'pending' && !(await FansClubeMediaJournal.expire(record))) continue;
+				if (record.state === 'finalizing') {
+					const message = await Messages.findOneById(record.messageId);
+					const file = await Uploads.findOneById(record.finalId);
+					if (message?.rid === record.roomId && message.u._id === record.userId &&
+						message.file?._id === record.finalId && file?.store === externalStore &&
+						file.rid === record.roomId && file.userId === record.userId) {
+						await FansClubeMediaJournal.publish(record);
+					} else {
+						// A missing message is not proof that an in-flight writer is dead.
+						// Preserve final object and journal for explicit reconciliation.
+						await FansClubeMediaJournal.deferRecovery(record);
+						continue;
+					}
+				}
+				if (record.state === 'deleting') await this.remove(record.finalId);
+				if (record.expiresAt <= new Date() && !record.stagingCleanedAt) {
+					const { storage } = await FansClubeStorageManagement.fromMountedSecrets().resolveMediaStorage(record.ownerId, record.storageId);
+					await storage.deleteStagedUpload(record.roomId, record._id);
+					await FansClubeMediaJournal.markStagingCleaned(record);
+				}
+			} catch {
+				// Keep durable record for next scheduled attempt; never log upstream URL/credentials.
+			}
+		}
+	}
+
 	static async remove(fileId: string): Promise<void> {
 		const record = await FansClubeMediaJournal.findByFinalId(fileId);
 		if (!record) throw new Error('Media identity unavailable');
+		if (record.state === 'deleted') return;
+		await FansClubeMediaJournal.markDeleting(record);
 		const { storage } = await FansClubeStorageManagement.fromMountedSecrets().resolveMediaStorage(record.ownerId, record.storageId);
 		await storage.deleteObject(record.roomId, fileId);
 		await Uploads.deleteFile(fileId);
+		await FansClubeMediaJournal.markDeleted(record);
 	}
 }
