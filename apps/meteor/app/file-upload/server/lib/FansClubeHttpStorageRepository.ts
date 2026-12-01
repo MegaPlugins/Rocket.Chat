@@ -146,6 +146,17 @@ export class FansClubeHttpStorageRepository implements StorageRepository {
 		return String(body.owner_id);
 	}
 
+	/** Server-derived room ID only. Missing or inconsistent upstream responses fail closed. */
+	async resolveRoomOwner(roomId: string): Promise<string | null> {
+		if (!/^[A-Za-z0-9_-]{1,128}$/.test(roomId)) throw new Error('Invalid storage room');
+		const { status, body } = await this.call({ action: 'resolve_room_owner', room_id: roomId });
+		if (status !== 200 || body.ok !== true) throw new Error('Storage room unavailable');
+		if (body.mapped === false && body.owner_id === undefined) return null;
+		if (body.mapped !== true || typeof body.owner_id !== 'number' || !Number.isInteger(body.owner_id) ||
+			body.owner_id < 1 || body.owner_id > 2147483647) throw new Error('Invalid storage room response');
+		return String(body.owner_id);
+	}
+
 	async read(ownerId: string): Promise<StorageState> {
 		const { status, body } = await this.call({ action: 'get', owner_id: owner(ownerId) });
 		const state = body.state as StorageState;
