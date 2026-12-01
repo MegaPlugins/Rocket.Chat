@@ -553,7 +553,8 @@ export class APIClass<TBasePath extends string = ''> extends Restivus {
 							host: this.request.headers.host,
 							referer: this.request.headers.referer,
 							remoteIP: this.requestIp,
-							...getRestPayload(this.request.body),
+							// Storage registration carries provider credentials; never log its request body.
+							...(route.startsWith('fansclube.storage.') ? {} : getRestPayload(this.request.body)),
 						});
 
 						// If the endpoint requires authentication only if anonymous read is disabled, load the user info if it was provided
