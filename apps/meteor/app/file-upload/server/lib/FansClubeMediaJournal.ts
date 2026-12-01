@@ -13,10 +13,11 @@ export type MediaUploadRecord = {
 	bytes: number;
 	finalId: string;
 	messageId: string;
-	state: 'pending' | 'finalizing' | 'published' | 'failed';
+	state: 'pending' | 'finalizing' | 'published' | 'failed' | 'deleting' | 'deleted';
 	createdAt: Date;
 	expiresAt: Date;
 	updatedAt: Date;
+	stagingCleanedAt?: Date;
 };
 
 type NewMediaUpload = Pick<MediaUploadRecord, 'ownerId' | 'storageId' | 'roomId' | 'userId' | 'name' | 'type' | 'bytes'>;
@@ -63,6 +64,54 @@ export class FansClubeMediaJournal {
 
 	static async findByFinalId(finalId: string): Promise<MediaUploadRecord | null> {
 		return this.collection().findOne({ finalId });
+	}
+
+	static async cleanupCandidates(now: Date, limit = 100): Promise<MediaUploadRecord[]> {
+		return this.collection().find({
+			$or: [
+				{ state: 'pending', expiresAt: { $lte: now } },
+				{ state: 'finalizing', updatedAt: { $lte: new Date(now.getTime() - 60 * 60 * 1000) } },
+				{ state: 'deleting' },
+				{ state: { $in: ['published', 'failed', 'deleted'] }, expiresAt: { $lte: now }, stagingCleanedAt: { $exists: false } },
+			],
+		}).sort({ updatedAt: 1 }).limit(limit).toArray();
+	}
+
+	static async expire(record: MediaUploadRecord): Promise<boolean> {
+		const result = await this.collection().updateOne(
+			{ _id: record._id, state: 'pending', expiresAt: { $lte: new Date() } },
+			{ $set: { state: 'failed', updatedAt: new Date() } },
+		);
+		return result.modifiedCount === 1;
+	}
+
+	static async markStagingCleaned(record: MediaUploadRecord): Promise<void> {
+		await this.collection().updateOne(
+			{ _id: record._id, expiresAt: { $lte: new Date() }, state: { $in: ['published', 'failed', 'deleted'] } },
+			{ $set: { stagingCleanedAt: new Date(), updatedAt: new Date() } },
+		);
+	}
+
+	static async deferRecovery(record: MediaUploadRecord): Promise<void> {
+		await this.collection().updateOne(
+			{ _id: record._id, state: 'finalizing', updatedAt: record.updatedAt },
+			{ $set: { updatedAt: new Date() } },
+		);
+	}
+
+	static async markDeleting(record: MediaUploadRecord): Promise<void> {
+		const result = await this.collection().updateOne(
+			{ _id: record._id, finalId: record.finalId, state: { $in: ['published', 'deleting'] } },
+			{ $set: { state: 'deleting', updatedAt: new Date() } },
+		);
+		if (result.matchedCount !== 1) throw new Error('Media deletion conflict');
+	}
+
+	static async markDeleted(record: MediaUploadRecord): Promise<void> {
+		await this.collection().updateOne(
+			{ _id: record._id, finalId: record.finalId, state: 'deleting' },
+			{ $set: { state: 'deleted', updatedAt: new Date() } },
+		);
 	}
 
 	static async fail(record: MediaUploadRecord): Promise<void> {
