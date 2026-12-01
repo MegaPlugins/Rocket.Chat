@@ -737,6 +737,11 @@ export class FileUploadClass {
 			return;
 		}
 
+		if (file.store === 'FansClubeExternal:Uploads') {
+			const { FansClubeMediaService } = await import('./FansClubeMediaService');
+			return FansClubeMediaService.remove(file._id);
+		}
+
 		const store = FileUpload.getStoreByName(file.store);
 
 		return store.delete(file._id);
@@ -749,6 +754,11 @@ export class FileUploadClass {
 			return;
 		}
 
+		if (file.store === 'FansClubeExternal:Uploads') {
+			const { FansClubeMediaService } = await import('./FansClubeMediaService');
+			return FansClubeMediaService.remove(file._id);
+		}
+
 		const store = FileUpload.getStoreByName(file.store);
 
 		return store.delete(file._id);
@@ -759,6 +769,11 @@ export class FileUploadClass {
 
 		if (!file) {
 			return;
+		}
+
+		if (file.store === 'FansClubeExternal:Uploads') {
+			const { FansClubeMediaService } = await import('./FansClubeMediaService');
+			return FansClubeMediaService.remove(file._id);
 		}
 
 		const store = FileUpload.getStoreByName(file.store);
