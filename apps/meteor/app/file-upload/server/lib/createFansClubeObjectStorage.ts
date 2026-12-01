@@ -8,6 +8,7 @@ export function createFansClubeObjectStorage(config: StorageConfig, ownerId: str
 			getSignedUrlPromise: (operation, params) => client.getSignedUrlPromise(operation, params),
 			headBucket: (params) => client.headBucket(params),
 			headObject: (params) => client.headObject(params),
+			copyObject: (params) => client.copyObject(params),
 			deleteObject: (params) => client.deleteObject(params),
 		};
 	});
