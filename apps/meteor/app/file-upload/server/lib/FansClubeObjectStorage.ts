@@ -9,6 +9,7 @@ export type StorageConfig = {
 };
 export type ObjectMetadata = { ContentLength?: number; ContentType?: string; ETag?: string };
 export interface ObjectStorageClient {
+	copyObject?(params: { Bucket: string; Key: string; CopySource: string; CopySourceIfMatch: string; MetadataDirective: 'COPY' }): { promise(): Promise<unknown> };
 	getSignedUrlPromise(operation: string, params: Record<string, unknown>): Promise<string>;
 	headBucket(params: { Bucket: string }): { promise(): Promise<unknown> };
 	headObject(params: { Bucket: string; Key: string }): { promise(): Promise<ObjectMetadata> };
@@ -58,6 +59,43 @@ export class FansClubeObjectStorage {
 		if (result.ContentLength !== bytes || result.ContentType !== type) throw new Error('Uploaded object metadata mismatch');
 		return result;
 	}
+	/** A public PUT is restricted to the staging namespace. The final key is never signed for writes. */
+	async createStagedUploadUrl(roomId: string, uploadId: string, type: string, bytes: number): Promise<string> {
+		this.validate(type, bytes);
+		return this.client.getSignedUrlPromise('putObject', {
+			Bucket: this.bucket, Key: this.stagingKey(roomId, uploadId), ContentType: type, ContentLength: bytes, Expires: 300,
+		});
+	}
+
+	private stagingKey(roomId: string, uploadId: string): string {
+		return `${this.key(roomId, uploadId)}/staging`;
+	}
+
+	/** Caller must exclusively claim the upload in durable storage and allocate a fresh final ID.
+	 * A conditional server-side copy prevents a concurrent staging overwrite between HEAD and COPY.
+	 * Never call twice with the same destination, including after an ambiguous timeout.
+	 */
+	async finalizeStagedUpload(roomId: string, uploadId: string, finalId: string, type: string, bytes: number): Promise<ObjectMetadata> {
+		this.validate(type, bytes);
+		if (uploadId === finalId || !this.client.copyObject) throw new Error('Invalid finalization');
+		const source = this.stagingKey(roomId, uploadId);
+		const target = this.key(roomId, finalId);
+		const metadata = await this.client.headObject({ Bucket: this.bucket, Key: source }).promise();
+		if (metadata.ContentLength !== bytes || metadata.ContentType !== type || !metadata.ETag) {
+			throw new Error('Staged object metadata mismatch');
+		}
+		await this.client.copyObject({
+			Bucket: this.bucket, Key: target, CopySource: [this.bucket, ...source.split('/')].map(encodeURIComponent).join('/'),
+			CopySourceIfMatch: metadata.ETag, MetadataDirective: 'COPY',
+		}).promise();
+		return this.confirmUpload(roomId, finalId, type, bytes);
+	}
+
+	/** Schedule cleanup after the signed PUT expires as well as immediately after completion. */
+	async deleteStagedUpload(roomId: string, uploadId: string): Promise<void> {
+		await this.client.deleteObject({ Bucket: this.bucket, Key: this.stagingKey(roomId, uploadId) }).promise();
+	}
+
 	async createDownloadUrl(roomId: string, objectId: string): Promise<string> {
 		return this.client.getSignedUrlPromise('getObject', { Bucket: this.bucket, Key: this.key(roomId, objectId), Expires: 300 });
 	}
