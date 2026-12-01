@@ -22,9 +22,14 @@ export class FansClubeStorageManagement {
 	}
 
 	/** Internal media callers must independently authorize the session and room. */
-	async resolveRoomStorage(roomId: string) {
+	async resolveRoomOwner(roomId: string) {
 		const ownerId = await this.repository.resolveRoomOwner(roomId);
 		if (!ownerId) throw new Error('Room storage unavailable');
+		return ownerId;
+	}
+
+	async resolveRoomStorage(roomId: string) {
+		const ownerId = await this.resolveRoomOwner(roomId);
 		return { ownerId, ...(await this.registry.resolve(ownerId)) };
 	}
 

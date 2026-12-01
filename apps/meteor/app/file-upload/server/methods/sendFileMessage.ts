@@ -36,6 +36,10 @@ export const parseFileIntoMessageAttachments = async (
 ): Promise<FilesAndAttachments> => {
 	validateFileRequiredFields(file);
 
+	const persisted = await Uploads.findOneById(file._id);
+	if (file.store === 'FansClubeExternal:Uploads' || persisted?.store === 'FansClubeExternal:Uploads') {
+		throw new Meteor.Error('error-invalid-file', 'Invalid file');
+	}
 	await Uploads.updateFileComplete(file._id, user._id, omit(file, '_id'));
 
 	const fileUrl = FileUpload.getPath(`${file._id}/${encodeURI(file.name || '')}`);
@@ -169,6 +173,11 @@ export const sendFileMessage = async (
 		parseAttachmentsForE2EE: true,
 	},
 ): Promise<boolean> => {
+	// External uploads may only be published through the durable confirmation service.
+	const persisted = typeof file?._id === 'string' ? await Uploads.findOneById(file._id) : undefined;
+	if (file?.store === 'FansClubeExternal:Uploads' || persisted?.store === 'FansClubeExternal:Uploads') {
+		throw new Meteor.Error('error-invalid-file', 'Invalid file');
+	}
 	const user = await Users.findOneById(userId, { projection: { services: 0 } });
 
 	if (!user) {

@@ -37,6 +37,8 @@ async function validate(record: Pick<MediaUploadRecord, 'roomId' | 'userId' | 'n
 
 export class FansClubeMediaService {
 	static async begin(userId: string, roomId: string, name: string, type: string, bytes: number) {
+		// Fail closed until byte-level moderation and native upload hooks are homologated.
+		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') throw new Error('External media pilot disabled');
 		await validate({ userId, roomId, name, type, bytes });
 		const manager = FansClubeStorageManagement.fromMountedSecrets();
 		const { ownerId, storageId, storage } = await manager.resolveRoomStorage(roomId);
@@ -55,10 +57,11 @@ export class FansClubeMediaService {
 			else if (prior.state !== 'published') throw new Error('Media unavailable');
 			return { messageId: prior.messageId };
 		}
+		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') throw new Error('External media pilot disabled');
 		await validate(prior);
 		const manager = FansClubeStorageManagement.fromMountedSecrets();
-		const current = await manager.resolveRoomStorage(roomId);
-		if (current.ownerId !== prior.ownerId) throw new Error('Media ownership changed');
+		const currentOwner = await manager.resolveRoomOwner(roomId);
+		if (currentOwner !== prior.ownerId) throw new Error('Media ownership changed');
 		const { storage } = await manager.resolveMediaStorage(prior.ownerId, prior.storageId);
 		const record = await FansClubeMediaJournal.claim(uploadId, userId, roomId);
 		if (!record) throw new Error('Upload already claimed or expired');
