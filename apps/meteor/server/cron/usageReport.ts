@@ -5,6 +5,7 @@ import type { Logger } from '@rocket.chat/logger';
  * Enterprise integrations. FansClube collects no telemetry and schedules no
  * outbound usage-report job.
  */
-export async function usageReportCron(logger: Logger): Promise<void> {
+export function usageReportCron(logger: Logger): Promise<void> {
 	logger.debug('Rocket.Chat Cloud usage reporting is disabled in FansClube');
+	return Promise.resolve();
 }
