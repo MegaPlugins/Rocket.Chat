@@ -23,7 +23,9 @@ const renderMatrixFederationSearch = (
 			.withEndpoint('GET', '/v1/federation/listServersByUser' as any, () => ({
 				servers: serverList,
 			}))
-			.withEndpoint('GET', '/v1/federation/searchPublicRooms' as any, ({ serverName, roomName, count }) => ({
+			.withEndpoint('GET', '/v1/federation/searchPublicRooms' as any, (params: any) => {
+				const { serverName, roomName, count } = params;
+				return ({
 				rooms: Array.from({ length: count || 100 }, (_, index) => ({
 					id: `Matrix${index}`,
 					name: `${roomName || 'Matrix'}${index + 1}`,
@@ -36,13 +38,16 @@ const renderMatrixFederationSearch = (
 				count: 1,
 				total: 73080,
 				nextPageToken: 'g6FtzZa3oXK+IUpkemFiTlVQUFh6bENKQWhFbDpmYWJyaWMucHVioWTD',
-			}))
+				});
+			})
 			.withEndpoint('POST', '/v1/federation/joinExternalPublicRoom' as any, () => null)
-			.withEndpoint('POST', '/v1/federation/addServerByUser' as any, ({ serverName }) => {
+			.withEndpoint('POST', '/v1/federation/addServerByUser' as any, (params: any) => {
+				const { serverName } = params;
 				serverList.push({ name: serverName, default: false, local: false });
 				return null;
 			})
-			.withEndpoint('POST', '/v1/federation/removeServerByUser' as any, ({ serverName }) => {
+			.withEndpoint('POST', '/v1/federation/removeServerByUser' as any, (params: any) => {
+				const { serverName } = params;
 				serverList = serverList.filter((server) => server.name !== serverName);
 				return null;
 			})
