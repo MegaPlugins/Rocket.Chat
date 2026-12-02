@@ -14,7 +14,6 @@ import { ImportService } from './import/service';
 import { LDAPService } from './ldap/service';
 import { MessageService } from './messages/service';
 import { MeteorService } from './meteor/service';
-import { NPSService } from './nps/service';
 import { OmnichannelAnalyticsService } from './omnichannel-analytics/service';
 import { OmnichannelIntegrationService } from './omnichannel-integrations/service';
 import { OmnichannelVoipService } from './omnichannel-voip/service';
@@ -43,7 +42,6 @@ export const registerServices = async (): Promise<void> => {
 	api.registerService(new LDAPService());
 	api.registerService(new MediaService());
 	api.registerService(new MeteorService());
-	api.registerService(new NPSService());
 	api.registerService(new RoomService());
 	api.registerService(new SAUMonitorService());
 	api.registerService(new VoipAsteriskService(db));
