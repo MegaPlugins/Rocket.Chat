@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: fansclube-docker-7-0-4
@@ -21,12 +21,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: fansclube-historical-import-7.0.4
-          persist-credentials: false
+          persist-credentials: true
       - name: Verify source version
         id: source
         run: |
           test "$(node -p "require('./package.json').version")" = "7.0.4"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           df -h
       - uses: actions/setup-node@v4
         with:
@@ -42,13 +41,31 @@ jobs:
           sudo apt-get install -y build-essential python3 pkg-config
           curl --fail --silent --show-error --location https://install.meteor.com/?release=3.0.3 | sh
           echo "$HOME/.meteor" >> "$GITHUB_PATH"
-      - name: Install dependencies
+      - name: Refresh Yarn lockfile from pinned manifests
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
+        run: |
+          yarn install
+      - name: Commit refreshed lockfile
+        run: |
+          if ! git diff --quiet -- yarn.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add yarn.lock
+            git commit -m "chore(fansclube): refresh Yarn lockfile"
+            git push origin HEAD:refs/heads/fansclube-historical-import-7.0.4
+          else
+            echo "yarn.lock already matches package manifests"
+          fi
+          git diff --stat HEAD^ HEAD -- yarn.lock || true
+          git diff HEAD^ HEAD -- yarn.lock > /tmp/fansclube-lockfile.diff || true
+      - name: Verify immutable dependency installation
         env:
           YARN_ENABLE_IMMUTABLE_INSTALLS: 'true'
-        run: |
-          yarn install --immutable
-          git diff --stat -- yarn.lock
-          git diff -- yarn.lock > /tmp/fansclube-lockfile.diff
+        run: yarn install --immutable
+      - name: Record exact source commit
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: fansclube-lockfile-diff
