@@ -1,11 +1,12 @@
 import { PaletteStyleTag } from '@rocket.chat/fuselage';
-import { useThemeMode } from '@rocket.chat/ui-theming';
+import { useUserPreference } from '@rocket.chat/ui-contexts';
 import React from 'react';
 
 import { codeBlock } from '../lib/codeBlockStyles';
 
 export const MainLayoutStyleTags = () => {
-	const [, , theme] = useThemeMode();
+	const themePreference = useUserPreference<string>('theme', 'light');
+	const theme = themePreference === 'dark' ? 'dark' : 'light';
 
 	return (
 		<>
