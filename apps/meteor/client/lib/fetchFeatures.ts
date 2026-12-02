@@ -1,3 +1,9 @@
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		'fansclube:getCapabilities'(): Promise<string[]>;
+	}
+}
+
 import { CachedCollectionManager } from '../../app/ui-cached-collection/client';
 import { sdk } from '../../app/utils/client/lib/SDKClient';
 
