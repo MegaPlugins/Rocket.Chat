@@ -34,7 +34,7 @@ addMigration({
 			const updatedApp = {
 				...app,
 				migrated: true,
-				installationSource: 'marketplaceInfo' in app ? 'marketplace' : 'private',
+				installationSource: 'private',
 			} as IAppStorageItem;
 
 			await appsStorage.update({
