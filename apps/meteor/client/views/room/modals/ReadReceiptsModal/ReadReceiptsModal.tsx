@@ -52,6 +52,6 @@ export default ReadReceiptsModal;
 
 declare module '@rocket.chat/ddp-client' {
 	interface ServerMethods {
-		getReadReceipts(params: { messageId: string }): Promise<import('@rocket.chat/core-typings').ReadReceipt[]>;
+		getReadReceipts(params: { messageId: string }): import('@rocket.chat/core-typings').ReadReceipt[];
 	}
 }
