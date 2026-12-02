@@ -7,7 +7,6 @@ import './models/startup';
 import './settings';
 import '../app/settings/server';
 
-import { startLicense } from '../ee/app/license/server/startup';
 import { registerEEBroker } from '../ee/server';
 import { startFederationService } from '../ee/server/startup/services';
 import { configureLoginServices } from './configuration';
@@ -27,6 +26,5 @@ import './features/EmailInbox/index';
 
 await Promise.all([configureLogLevel(), registerServices(), registerEEBroker(), startup()]);
 
-await startLicense();
 
 await Promise.all([configureLoginServices(), startFederationService()]);
