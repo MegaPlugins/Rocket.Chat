@@ -1,3 +1,9 @@
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		'livechat:removeBusinessHour'(_id: string, type: string): Promise<void>;
+	}
+}
+
 import { useMutableCallback } from '@rocket.chat/fuselage-hooks';
 import { useSetModal, useToastMessageDispatch, useMethod, useTranslation } from '@rocket.chat/ui-contexts';
 import { useQueryClient } from '@tanstack/react-query';
