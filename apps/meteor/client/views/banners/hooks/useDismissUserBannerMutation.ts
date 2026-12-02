@@ -1,9 +1,3 @@
-declare module '@rocket.chat/ddp-client' {
-	interface ServerMethods {
-		'banner/dismiss'(bannerId: string): Promise<void>;
-	}
-}
-
 import { useMethod, useToastMessageDispatch } from '@rocket.chat/ui-contexts';
 import { useMutation } from '@tanstack/react-query';
 
@@ -18,3 +12,9 @@ export const useDismissUserBannerMutation = () => {
 		},
 	});
 };
+
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		'banner/dismiss'(bannerId: string): Promise<void>;
+	}
+}
