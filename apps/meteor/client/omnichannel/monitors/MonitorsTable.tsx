@@ -1,7 +1,7 @@
 declare module '@rocket.chat/ddp-client' {
 	interface ServerMethods {
-		'livechat:removeMonitor'(username: string): Promise<void>;
-		'livechat:addMonitor'(username: string): Promise<void>;
+		'livechat:removeMonitor'(username: string): void;
+		'livechat:addMonitor'(username: string): void;
 	}
 }
 import {
