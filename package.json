@@ -6,7 +6,6 @@
 	"private": true,
 	"scripts": {
 		"build": "turbo run build",
-		"build:services": "turbo run build --filter=rocketchat-services...",
 		"build:ci": "turbo run build:ci",
 		"testunit": "turbo run testunit",
 		"dev": "turbo run dev --env-mode=loose --parallel --filter=@rocket.chat/meteor...",
