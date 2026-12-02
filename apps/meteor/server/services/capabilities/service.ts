@@ -37,11 +37,11 @@ export class FansClubeCapabilitiesService extends ServiceClass implements IFansC
 			.filter((value) => OPTIONAL_CAPABILITIES.has(value));
 	}
 
-	getCapabilities(): string[] {
+	async getCapabilities(): Promise<string[]> {
 		return [...new Set([...CORE_CAPABILITIES, ...this.getConfiguredCapabilities()])];
 	}
 
-	hasCapability(capability: string): boolean {
-		return this.getCapabilities().includes(capability);
+	async hasCapability(capability: string): Promise<boolean> {
+		return (await this.getCapabilities()).includes(capability);
 	}
 }
