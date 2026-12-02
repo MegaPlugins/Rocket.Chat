@@ -6,6 +6,7 @@ import { canSendMessageAsync } from '../../../authorization/server/functions/can
 import { applyAirGappedRestrictionsValidation } from '../../../license/server/airGappedRestrictionsWrapper';
 import { settings } from '../../../settings/server';
 import { executeSendMessage } from '../../../lib/server/methods/sendMessage';
+import { fileUploadIsValidContentType } from '../../../utils/server/restrictions';
 import { FileUpload } from './FileUpload';
 import { FansClubeMediaJournal, type MediaUploadRecord } from './FansClubeMediaJournal';
 import { FansClubeStorageManagement } from './FansClubeStorageManagement';
@@ -27,7 +28,8 @@ async function validate(record: Pick<MediaUploadRecord, 'roomId' | 'userId' | 'n
 	await authorize(record.userId, record.roomId, true);
 	// Support every file type accepted by Rocket.Chat's configured upload policy.
 	// Keep a bounded transfer size; the limit is not a media-type restriction.
-	if (!/^[\w.+-]+\/[\w.+-]+$/.test(record.type) || !Number.isSafeInteger(record.bytes) || record.bytes < 1 || record.bytes > 100 * 1024 * 1024 ||
+	const configuredMax = Number(settings.get('FileUpload_MaxFileSize'));
+	if (!fileUploadIsValidContentType(record.type) || !Number.isSafeInteger(record.bytes) || record.bytes < 1 || (configuredMax > 0 && record.bytes > configuredMax) ||
 		!record.name || record.name.length > 200 || /[\x00-\x1f\x7f/\\]/.test(record.name)) throw new Error('Unsupported file');
 	if (settings.get('Message_Attachments_Strip_Exif')) throw new Error('Direct upload unavailable while EXIF processing is enabled');
 }
@@ -54,7 +56,7 @@ export class FansClubeMediaService {
 		return { uploadId: record._id, url, expiresIn: 300, headers: { 'Content-Type': type } };
 	}
 
-	static async confirm(userId: string, roomId: string, uploadId: string, caption: string) {
+	static async confirm(userId: string, roomId: string, uploadId: string, caption: string, metadata: { tmid?: string; description?: string; width?: number; height?: number } = {}) {
 		await authorize(userId, roomId, true);
 		const prior = await FansClubeMediaJournal.find(uploadId, userId, roomId);
 		if (!prior) throw new Error('Upload unavailable');
@@ -85,10 +87,25 @@ export class FansClubeMediaService {
 			};
 			await Uploads.insertOne(file);
 			const ref = { _id: file._id, name: record.name, type: record.type, size: record.bytes, format: '' };
+			const description = typeof metadata.description === 'string' ? metadata.description.slice(0, 1000) : undefined;
+			const attachment: Record<string, unknown> = {
+				type: 'file', title: record.name, description, title_link: path, title_link_download: true, size: record.bytes,
+			};
+			if (record.type.startsWith('image/')) {
+				attachment.image_url = path; attachment.image_type = record.type; attachment.image_size = record.bytes;
+				if (Number.isSafeInteger(metadata.width) && Number.isSafeInteger(metadata.height) && metadata.width! > 0 && metadata.height! > 0) {
+					attachment.image_dimensions = { width: metadata.width, height: metadata.height };
+				}
+			} else if (record.type.startsWith('video/')) {
+				attachment.video_url = path; attachment.video_type = record.type; attachment.video_size = record.bytes;
+			} else if (record.type.startsWith('audio/')) {
+				attachment.audio_url = path; attachment.audio_type = record.type; attachment.audio_size = record.bytes;
+			} else {
+				attachment.format = record.name.includes('.') ? record.name.split('.').pop() : '';
+			}
 			await applyAirGappedRestrictionsValidation(() => executeSendMessage(userId, {
-				_id: record.messageId, rid: roomId, msg: caption, groupable: false, file: ref, files: [ref],
-				attachments: [{ type: 'file', title: record.name, title_link: path, title_link_download: true,
-					video_url: path, video_type: record.type, video_size: record.bytes }],
+				_id: record.messageId, rid: roomId, msg: caption, groupable: false, ...(metadata.tmid ? { tmid: metadata.tmid } : {}),
+				file: ref, files: [ref], attachments: [attachment as any],
 			}));
 			const message = await Messages.findOneById(record.messageId);
 			if (!message || message.rid !== roomId || message.u._id !== userId || message.file?._id !== record.finalId) throw new Error('Media message not published');
