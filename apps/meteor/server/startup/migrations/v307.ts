@@ -19,8 +19,11 @@ addMigration({
 
 		Apps.initialize();
 
-		const sigMan = Apps.getManager()?.getSignatureManager() as AppSignatureManager;
-		const appsStorage = Apps.getStorage() as unknown as FansClubeAppStorage;
+		const sigMan = Apps.getManager()?.getSignatureManager() as AppSignatureManager | undefined;
+		const appsStorage = Apps.getStorage() as unknown as Partial<FansClubeAppStorage> | undefined;
+		if (!sigMan || !appsStorage || typeof appsStorage.retrieveAllPrivate !== 'function' || typeof appsStorage.update !== 'function') {
+			return;
+		}
 		const apps = await appsStorage.retrieveAllPrivate();
 
 		for await (const app of apps.values()) {
