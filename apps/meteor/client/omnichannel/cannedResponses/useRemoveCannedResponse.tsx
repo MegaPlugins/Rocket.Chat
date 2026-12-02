@@ -1,9 +1,3 @@
-declare module '@rocket.chat/ddp-client' {
-	interface ServerMethods {
-		removeCannedResponse(_id: string): Promise<void>;
-	}
-}
-
 import { useMutableCallback } from '@rocket.chat/fuselage-hooks';
 import { useSetModal, useToastMessageDispatch, useRouter, useMethod, useTranslation } from '@rocket.chat/ui-contexts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -47,3 +41,9 @@ export const useRemoveCannedResponse = () => {
 
 	return handleDelete;
 };
+
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		removeCannedResponse(_id: string): Promise<void>;
+	}
+}
