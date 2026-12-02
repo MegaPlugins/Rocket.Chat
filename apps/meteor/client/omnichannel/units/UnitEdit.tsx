@@ -1,3 +1,13 @@
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		'livechat:saveUnit'(
+			unitId: string,
+			data: { name: string; visibility: string },
+			monitors: { monitorId: string; username: string }[],
+			departments: { departmentId: string }[],
+		): Promise<void>;
+	}
+}
 import type { ILivechatDepartment, ILivechatUnitMonitor, Serialized, IOmnichannelBusinessUnit } from '@rocket.chat/core-typings';
 import type { SelectOption } from '@rocket.chat/fuselage';
 import {
