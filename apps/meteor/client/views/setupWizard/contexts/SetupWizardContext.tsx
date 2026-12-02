@@ -1,42 +1,30 @@
 import type { ISetting } from '@rocket.chat/core-typings';
-import type { AdminInfoPage, OrganizationInfoPage, RegisterServerPage } from '@rocket.chat/onboarding-ui';
+import type { AdminInfoPage, OrganizationInfoPage } from '@rocket.chat/onboarding-ui';
 import type { ComponentProps, Dispatch, SetStateAction } from 'react';
 import { createContext, useContext } from 'react';
 
+type OrganizationData = Parameters<ComponentProps<typeof OrganizationInfoPage>['onSubmit']>[0];
+
 type SetupWizardData = {
-	organizationData: Parameters<ComponentProps<typeof OrganizationInfoPage>['onSubmit']>[0];
-	serverData: Parameters<ComponentProps<typeof RegisterServerPage>['onSubmit']>[0];
-	registrationData: {
-		device_code: string;
-		user_code: string;
-		cloudEmail: string;
-		verification_url?: string;
-		interval?: number;
-		expires_in?: number;
-	};
+	organizationData: OrganizationData;
 };
 
-type SetupWizarContextValue = {
+type SetupWizardContextValue = {
 	setupWizardData: SetupWizardData;
 	setSetupWizardData: Dispatch<SetStateAction<SetupWizardData>>;
 	loaded: boolean;
 	settings: Array<ISetting>;
 	currentStep: number;
 	validateEmail: (email: string) => string | true;
-	skipCloudRegistration: boolean;
 	goToPreviousStep: () => void;
 	goToNextStep: () => void;
-	goToStep: (step: number) => void;
 	registerAdminUser: (user: Omit<Parameters<ComponentProps<typeof AdminInfoPage>['onSubmit']>[0], 'keepPosted'>) => Promise<void>;
-	registerServer: (params: { email: string; resend?: boolean }) => Promise<void>;
-	saveAgreementData: (agreement: boolean) => Promise<void>;
-	saveWorkspaceData: () => Promise<void>;
-	saveOrganizationData: (data: SetupWizardData['organizationData']) => Promise<void>;
+	saveOrganizationData: (data: OrganizationData) => Promise<void>;
 	completeSetupWizard: () => Promise<void>;
 	maxSteps: number;
 };
 
-export const SetupWizardContext = createContext<SetupWizarContextValue>({
+export const SetupWizardContext = createContext<SetupWizardContextValue>({
 	setupWizardData: {
 		organizationData: {
 			organizationName: '',
@@ -44,29 +32,18 @@ export const SetupWizardContext = createContext<SetupWizarContextValue>({
 			organizationSize: '',
 			country: '',
 		},
-		serverData: {
-			agreement: false,
-			email: '',
-			updates: false,
-		},
-		registrationData: { cloudEmail: '', user_code: '', device_code: '' },
 	},
 	setSetupWizardData: (data) => data,
 	loaded: false,
 	settings: [],
-	skipCloudRegistration: false,
 	goToPreviousStep: () => undefined,
 	goToNextStep: () => undefined,
-	goToStep: () => undefined,
 	registerAdminUser: async () => undefined,
-	registerServer: async () => undefined,
-	saveAgreementData: async () => undefined,
-	saveWorkspaceData: async () => undefined,
 	saveOrganizationData: async () => undefined,
 	validateEmail: () => true,
 	currentStep: 1,
 	completeSetupWizard: async () => undefined,
-	maxSteps: 4,
+	maxSteps: 2,
 });
 
-export const useSetupWizardContext = (): SetupWizarContextValue => useContext(SetupWizardContext);
+export const useSetupWizardContext = (): SetupWizardContextValue => useContext(SetupWizardContext);

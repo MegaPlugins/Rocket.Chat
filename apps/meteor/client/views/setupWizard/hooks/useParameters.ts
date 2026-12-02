@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query';
 
 type SetupWizardParameters = {
 	settings: ISetting[];
-	serverAlreadyRegistered: boolean;
 };
 
 export const useParameters = (): Exclude<UseQueryResult<SetupWizardParameters, Error>, { data: undefined }> => {
@@ -14,7 +13,6 @@ export const useParameters = (): Exclude<UseQueryResult<SetupWizardParameters, E
 	return useQuery(['setupWizard/parameters'], getSetupWizardParameters, {
 		initialData: {
 			settings: [],
-			serverAlreadyRegistered: false,
 		},
 	}) as Exclude<UseQueryResult<SetupWizardParameters, Error>, { data: undefined }>;
 };

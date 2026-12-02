@@ -1,7 +1,7 @@
 import type { ISetting } from '@rocket.chat/core-typings';
 import { OrganizationInfoPage } from '@rocket.chat/onboarding-ui';
 import type { TranslationKey } from '@rocket.chat/ui-contexts';
-import { useRole, useTranslation } from '@rocket.chat/ui-contexts';
+import { useRole, useSetting, useTranslation } from '@rocket.chat/ui-contexts';
 import type { ComponentProps, ReactElement } from 'react';
 import React from 'react';
 
@@ -28,39 +28,41 @@ const getSettingOptions = (
 const OrganizationInfoStep = (): ReactElement => {
 	const t = useTranslation();
 	const hasAdminRole = useRole('admin');
+	const organizationName = useSetting('Organization_Name');
+	const organizationIndustry = useSetting('Industry');
+	const organizationSize = useSetting('Size');
+	const country = useSetting('Country');
 
 	const {
 		setupWizardData: { organizationData },
-		saveOrganizationData,
 		setSetupWizardData,
+		saveOrganizationData,
 		settings,
 		goToPreviousStep,
-		goToNextStep,
 		completeSetupWizard,
 		currentStep,
-		skipCloudRegistration,
 		maxSteps,
 	} = useSetupWizardContext();
 
 	const countryOptions = getSettingOptions(settings, 'Country', t);
 	const organizationIndustryOptions = getSettingOptions(settings, 'Industry', t);
 	const organizationSizeOptions = getSettingOptions(settings, 'Size', t);
+	const initialValues = {
+		organizationName: organizationData.organizationName || String(organizationName || ''),
+		organizationIndustry: organizationData.organizationIndustry || String(organizationIndustry || ''),
+		organizationSize: organizationData.organizationSize || String(organizationSize || ''),
+		country: organizationData.country || String(country || ''),
+	};
 
 	const handleSubmit: ComponentProps<typeof OrganizationInfoPage>['onSubmit'] = async (data) => {
-		if (skipCloudRegistration) {
-			return completeSetupWizard();
-		}
-
-		setSetupWizardData((prevState) => ({ ...prevState, organizationData: data }));
-
+		setSetupWizardData((previous) => ({ ...previous, organizationData: data }));
 		await saveOrganizationData(data);
-
-		goToNextStep();
+		await completeSetupWizard();
 	};
 
 	return (
 		<OrganizationInfoPage
-			initialValues={organizationData}
+			initialValues={initialValues}
 			onSubmit={handleSubmit}
 			onBackButtonClick={!hasAdminRole ? goToPreviousStep : undefined}
 			currentStep={currentStep}
@@ -68,7 +70,6 @@ const OrganizationInfoStep = (): ReactElement => {
 			organizationIndustryOptions={organizationIndustryOptions}
 			organizationSizeOptions={organizationSizeOptions}
 			countryOptions={countryOptions}
-			nextStep={skipCloudRegistration ? t('Register') : undefined}
 		/>
 	);
 };

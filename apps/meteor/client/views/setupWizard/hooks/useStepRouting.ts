@@ -9,50 +9,28 @@ export const useStepRouting = (): [number, Dispatch<SetStateAction<number>>] => 
 	const hasOrganizationData = !!useSetting('Organization_Name');
 
 	const [currentStep, setCurrentStep] = useState<number>(() => {
-		const initialStep = (() => {
-			switch (true) {
-				case hasOrganizationData: {
-					return 3;
-				}
-				case hasAdminRole: {
-					return 2;
-				}
-				default: {
-					return 1;
-				}
-			}
-		})();
-
+		const requiredStep = hasAdminRole || hasOrganizationData ? 2 : 1;
 		if (!param) {
-			return initialStep;
+			return requiredStep;
 		}
 
-		const step = parseInt(param, 10);
-		if (step && Number.isFinite(step) && step >= 1) {
-			return step;
+		const requestedStep = Number.parseInt(param, 10);
+		if (Number.isFinite(requestedStep) && requestedStep >= 1) {
+			return Math.min(requestedStep, 2);
 		}
 
-		return initialStep;
+		return requiredStep;
 	});
 
 	useEffect(() => {
-		switch (true) {
-			case (currentStep === 1 || currentStep === 2) && hasOrganizationData: {
-				setCurrentStep(3);
-				router.navigate(`/setup-wizard/3`);
-				break;
-			}
-
-			case currentStep === 1 && hasAdminRole: {
-				setCurrentStep(2);
-				router.navigate(`/setup-wizard/2`);
-				break;
-			}
-
-			default: {
-				router.navigate(`/setup-wizard/${currentStep}`);
-			}
+		const requiredStep = hasAdminRole || hasOrganizationData ? 2 : 1;
+		if (currentStep !== requiredStep) {
+			setCurrentStep(requiredStep);
+			router.navigate(`/setup-wizard/${requiredStep}`);
+			return;
 		}
+
+		router.navigate(`/setup-wizard/${currentStep}`);
 	}, [router, currentStep, hasAdminRole, hasOrganizationData]);
 
 	return [currentStep, setCurrentStep];
