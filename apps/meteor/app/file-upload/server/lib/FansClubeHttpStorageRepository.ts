@@ -168,6 +168,13 @@ export class FansClubeHttpStorageRepository implements StorageRepository {
 		return String(body.owner_id);
 	}
 
+	async resolveVipEntitlement(roomId: string, userId: string): Promise<string> {
+		if (!/^[A-Za-z0-9_-]{1,128}$/.test(roomId) || !/^[A-Za-z0-9_-]{1,128}$/.test(userId)) throw new Error('Invalid media identity');
+		const { status, body } = await this.call({ action: 'resolve_vip_entitlement', room_id: roomId, user_id: userId });
+		if (status !== 200 || body.ok !== true || typeof body.owner_id !== 'number' || !Number.isInteger(body.owner_id) || body.owner_id < 1 || body.owner_id > 2147483647) throw new Error('VIP entitlement denied');
+		return String(body.owner_id);
+	}
+
 	async read(ownerId: string): Promise<StorageState> {
 		const { status, body } = await this.call({ action: 'get', owner_id: owner(ownerId) });
 		const state = body.state as StorageState;

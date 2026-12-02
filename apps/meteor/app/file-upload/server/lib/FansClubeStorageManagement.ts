@@ -33,6 +33,13 @@ export class FansClubeStorageManagement {
 		return ownerId;
 	}
 
+	/** Playback only: a valid subscription is required whenever the FREE resolver denies access. */
+	async authorizePlaybackOwner(roomId: string, userId: string): Promise<string> {
+		try { return await this.resolveRoomOwner(roomId); } catch {
+			return this.repository.resolveVipEntitlement(roomId, userId);
+		}
+	}
+
 	async resolveRoomStorage(roomId: string) {
 		const ownerId = await this.resolveRoomOwner(roomId);
 		const binding = await bindings().findOne({ _id: roomId });

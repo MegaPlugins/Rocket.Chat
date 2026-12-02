@@ -97,8 +97,8 @@ export class FansClubeMediaService {
 		const record = await FansClubeMediaJournal.findByFinalId(fileId);
 		if (!record || record.state !== 'published') throw new Error('Media unavailable');
 		await authorize(userId, record.roomId, false);
-		// The current authoritative mapping permits FREE only. Deny VIP or changed ownership until active entitlement is implemented.
-		if (await FansClubeStorageManagement.fromMountedSecrets().resolveRoomOwner(record.roomId) !== record.ownerId) throw new Error('Media access denied');
+		// Recheck authoritative ownership and active VIP entitlement on every playback grant.
+		if (await FansClubeStorageManagement.fromMountedSecrets().authorizePlaybackOwner(record.roomId, userId) !== record.ownerId) throw new Error('Media access denied');
 		const file = await Uploads.findOneById(fileId);
 		const message = await Messages.findOneById(record.messageId);
 		if (!file || file.store !== externalStore || file.rid !== record.roomId || !message ||
