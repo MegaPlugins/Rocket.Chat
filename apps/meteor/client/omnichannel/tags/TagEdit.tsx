@@ -1,8 +1,3 @@
-declare module '@rocket.chat/ddp-client' {
-	interface ServerMethods {
-		'livechat:saveTag'(_id: string, data: { name: string; description: string }, departments: string[]): void;
-	}
-}
 import type { ILivechatDepartment, ILivechatTag, Serialized } from '@rocket.chat/core-typings';
 import { Field, FieldLabel, FieldRow, FieldError, TextInput, Button, ButtonGroup, FieldGroup, Box } from '@rocket.chat/fuselage';
 import { useMutableCallback, useUniqueId } from '@rocket.chat/fuselage-hooks';
@@ -144,3 +139,9 @@ const TagEdit = ({ tagData, currentDepartments }: TagEditProps) => {
 };
 
 export default TagEdit;
+
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		'livechat:saveTag'(_id: string, data: { name: string; description: string }, departments: string[]): void;
+	}
+}
