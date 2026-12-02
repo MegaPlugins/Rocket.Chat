@@ -7,8 +7,6 @@ import './models/startup';
 import './settings';
 import '../app/settings/server';
 
-import { registerEEBroker } from '../ee/server';
-import { startFederationService } from '../ee/server/startup/services';
 import { configureLoginServices } from './configuration';
 import { configureLogLevel } from './configureLogLevel';
 import { registerServices } from './services/startup';
@@ -24,7 +22,7 @@ import '../lib/oauthRedirectUriServer';
 import './lib/pushConfig';
 import './features/EmailInbox/index';
 
-await Promise.all([configureLogLevel(), registerServices(), registerEEBroker(), startup()]);
+await Promise.all([configureLogLevel(), registerServices(), startup()]);
 
 
-await Promise.all([configureLoginServices(), startFederationService()]);
+await configureLoginServices();
