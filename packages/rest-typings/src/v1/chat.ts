@@ -70,7 +70,7 @@ const chatSendMessageSchema = {
 				},
 			},
 		},
-\t\tpreviewUrls: {
+		previewUrls: {
 			type: 'array',
 			items: {
 				type: 'string',
