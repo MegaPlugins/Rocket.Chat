@@ -404,7 +404,6 @@ jobs:
     with:
       type: ui
       release: ce
-      transporter: 'nats://nats:4222'
       shard: '[1, 2, 3, 4]'
       total-shard: 4
       node-version: ${{ needs.release-versions.outputs.node-version }}
