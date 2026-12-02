@@ -17,15 +17,13 @@ const CORE_CAPABILITIES = [
 	'file-uploads',
 	'end-to-end-encryption',
 	'presence',
+	'video-conference',
+	'custom-emoji',
 	'reactions',
 	'search',
 ] as const;
 
-const OPTIONAL_CAPABILITIES = new Set<string>([
-	'video-conference',
-	'push-notifications',
-	'custom-emoji',
-]);
+const OPTIONAL_CAPABILITIES = new Set<string>(['push-notifications']);
 
 export class FansClubeCapabilitiesService extends ServiceClass implements IFansClubeCapabilities {
 	protected name = 'fansclube-capabilities';
