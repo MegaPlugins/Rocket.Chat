@@ -9,9 +9,6 @@ on:
       deno-version:
         required: true
         type: string
-      enterprise-license:
-        required: false
-        type: string
     secrets:
       CODECOV_TOKEN:
         required: false
