@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { UiKitTriggerTimeoutError } from '../../../../../app/ui-message/client/UiKitTriggerTimeoutError';
-import { Utilities } from '../../../../../ee/lib/misc/Utilities';
+import { getI18nKeyForApp } from '../../../../../app/apps/lib/getI18nKeyForApp';
 import { useAppActionButtons } from '../../../../hooks/useAppActionButtons';
 import { useApplyButtonFilters } from '../../../../hooks/useApplyButtonFilters';
 import { useUiKitActionManager } from '../../../../uikit/hooks/useUiKitActionManager';
@@ -26,7 +26,7 @@ export const useAppsRoomActions = () => {
 					icon: undefined,
 					variant: action.variant,
 					order: 300,
-					title: Utilities.getI18nKeyForApp(action.labelI18n, action.appId),
+					title: getI18nKeyForApp(action.labelI18n, action.appId),
 					groups: ['group', 'channel', 'live', 'team', 'direct', 'direct_multiple'],
 					// Filters were applied in the applyButtonFilters function
 					// if the code made it this far, the button should be shown
