@@ -33,6 +33,16 @@ async function validate(record: Pick<MediaUploadRecord, 'roomId' | 'userId' | 'n
 }
 
 export class FansClubeMediaService {
+	static async eligibility(userId: string, roomId: string): Promise<{ eligible: boolean }> {
+		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') return { eligible: false };
+		try {
+			await authorize(userId, roomId, true);
+			await FansClubeStorageManagement.fromMountedSecrets().resolveRoomStorage(roomId);
+			return { eligible: true };
+		} catch {
+			return { eligible: false };
+		}
+	}
 	static async begin(userId: string, roomId: string, name: string, type: string, bytes: number) {
 		// Fail closed until byte-level moderation and native upload hooks are homologated.
 		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') throw new Error('External media pilot disabled');
