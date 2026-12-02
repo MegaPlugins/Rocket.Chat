@@ -30,7 +30,6 @@ import type {
 	ILivechatAgent,
 	IBanner,
 	ILivechatVisitor,
-	LicenseLimitKind,
 	ICustomUserStatus,
 	IWebdavAccount,
 	IOTRMessage,
@@ -69,9 +68,6 @@ export type EventSignatures = {
 	'banner.user'(userId: string, banner: IBanner): void;
 	'emoji.deleteCustom'(emoji: IEmoji): void;
 	'emoji.updateCustom'(emoji: IEmoji): void;
-	'license.module'(data: { module: string; valid: boolean }): void;
-	'license.sync'(): void;
-	'license.actions'(actions: Record<Partial<LicenseLimitKind>, boolean>): void;
 
 	'livechat-inquiry-queue-observer'(data: { action: string; inquiry: IInquiry }): void;
 	'message'(data: { action: string; message: IMessage }): void;
