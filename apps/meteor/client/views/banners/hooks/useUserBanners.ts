@@ -34,7 +34,7 @@ export const useUserBanners = () => {
 				}
 			},
 			onClose() {
-				dismissUserBanner({ id: firstBanner.id });
+				dismissUserBanner(firstBanner.id);
 			},
 		});
 	}, [dismissUserBanner, t, user?.banners]);
