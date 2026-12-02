@@ -266,7 +266,7 @@ export class ListenersModule {
 			}
 		});
 
-		service.onEvent('watch.settings', async ({ clientAction, setting }): Promise<void> => {
+		service.onEvent('watch.settings', ({ clientAction, setting }): void => {
 			// Never expose Enterprise-only setting values without their licensed implementation.
 			if (clientAction !== 'removed' && isSettingEnterprise(setting)) {
 				setting.value = setting.invalidValue;
