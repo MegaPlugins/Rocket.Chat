@@ -67,12 +67,6 @@ export class OmnichannelQueue implements IOmnichannelQueue {
 			return;
 		}
 
-		if (await License.shouldPreventAction('monthlyActiveContacts', 1)) {
-			queueLogger.debug('MAC limit reached. Queue wont execute');
-			this.running = false;
-			return;
-		}
-
 		const queue = await this.nextQueue();
 		const queueDelayTimeout = this.delay();
 		queueLogger.debug(`Executing queue ${queue || 'Public'} with timeout of ${queueDelayTimeout}`);
