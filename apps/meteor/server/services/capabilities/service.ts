@@ -1,5 +1,5 @@
 import type { IFansClubeCapabilities } from '@rocket.chat/core-services';
-import { ServiceClassInternal } from '@rocket.chat/core-services';
+import { ServiceClass } from '@rocket.chat/core-services';
 
 /**
  * Server-owned capability registry.
@@ -27,7 +27,7 @@ const OPTIONAL_CAPABILITIES = new Set([
 	'custom-emoji',
 ]);
 
-export class FansClubeCapabilitiesService extends ServiceClassInternal implements IFansClubeCapabilities {
+export class FansClubeCapabilitiesService extends ServiceClass implements IFansClubeCapabilities {
 	protected name = 'fansclube-capabilities';
 
 	private getConfiguredCapabilities(): string[] {
