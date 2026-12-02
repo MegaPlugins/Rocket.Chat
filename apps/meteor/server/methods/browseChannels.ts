@@ -220,21 +220,6 @@ const findUsers = async ({
 		};
 	}
 
-	if (workspace === 'external') {
-		const { cursor, totalCount } = Users.findPaginatedByActiveExternalUsersExcept<FederatedUser>(
-			text,
-			[],
-			options,
-			searchFields,
-			'',
-		);
-		const [results, total] = await Promise.all([cursor.toArray(), totalCount]);
-		return {
-			total,
-			results,
-		};
-	}
-
 	const { cursor, totalCount } = Users.findPaginatedByActiveLocalUsersExcept<IUser>(
 		text,
 		[],
