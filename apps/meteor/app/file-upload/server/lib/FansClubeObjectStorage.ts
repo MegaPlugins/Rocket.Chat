@@ -23,7 +23,6 @@ export type ClientFactory = (options: {
 const validId = /^[a-zA-Z0-9_-]{1,128}$/;
 const validMime = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
 const bucketPattern = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
-const maxBytes = 100 * 1024 * 1024;
 export class FansClubeObjectStorage {
 	private readonly client: ObjectStorageClient;
 	private readonly bucket: string;
@@ -45,7 +44,7 @@ export class FansClubeObjectStorage {
 		return `fansclube/${this.ownerId}/${roomId}/${objectId}`;
 	}
 	private validate(type: string, bytes: number): void {
-		if (!validMime.test(type) || !Number.isSafeInteger(bytes) || bytes <= 0 || bytes > maxBytes) throw new Error('Unsupported media or size');
+		if (!validMime.test(type) || !Number.isSafeInteger(bytes) || bytes <= 0) throw new Error('Unsupported media metadata');
 	}
 	async testConnection(): Promise<void> {
 		await this.client.headBucket({ Bucket: this.bucket }).promise();
