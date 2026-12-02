@@ -18,8 +18,11 @@ addMigration({
 
 		Apps.initialize();
 
-		const sigMan = Apps.getManager()?.getSignatureManager() as AppSignatureManager;
-		const appsStorage = Apps.getStorage() as unknown as FansClubeAppStorage;
+		const sigMan = Apps.getManager()?.getSignatureManager() as AppSignatureManager | undefined;
+		const appsStorage = Apps.getStorage() as unknown as Partial<FansClubeAppStorage> | undefined;
+		if (!sigMan || !appsStorage || typeof appsStorage.retrieveAll !== 'function' || typeof appsStorage.update !== 'function') {
+			return;
+		}
 
 		const apps = await appsStorage.retrieveAll();
 
