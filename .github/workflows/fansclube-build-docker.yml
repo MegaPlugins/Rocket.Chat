@@ -23,7 +23,6 @@ jobs:
           ref: fansclube-historical-import-7.0.4
           persist-credentials: true
       - name: Verify source version
-        id: source
         run: |
           test "$(node -p "require('./package.json').version")" = "7.0.4"
           df -h
