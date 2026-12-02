@@ -4,7 +4,6 @@ import { AppsTokens } from '@rocket.chat/models';
 import { Meteor } from 'meteor/meteor';
 
 import { hasPermissionAsync } from '../../app/authorization/server/functions/hasPermission';
-import { getWorkspaceAccessToken } from '../../app/cloud/server';
 import { RateLimiter } from '../../app/lib/server/lib';
 import { Push } from '../../app/push/server';
 import { settings } from '../../app/settings/server';
@@ -75,10 +74,6 @@ settings.watch<boolean>('Push_enable', async (enabled) => {
 	if (!enabled) {
 		return;
 	}
-	const gateways =
-		settings.get('Push_enable_gateway') && settings.get('Register_Server') && settings.get('Cloud_Service_Agree_PrivacyTerms')
-			? settings.get<string>('Push_gateway').split('\n')
-			: undefined;
 
 	let apn:
 		| {
@@ -95,7 +90,7 @@ settings.watch<boolean>('Push_enable', async (enabled) => {
 		  }
 		| undefined;
 
-	if (!gateways) {
+{
 		gcm = {
 			apiKey: settings.get('Push_gcm_api_key'),
 			projectNumber: settings.get('Push_gcm_project_number'),
@@ -129,10 +124,6 @@ settings.watch<boolean>('Push_enable', async (enabled) => {
 		apn,
 		gcm,
 		production: settings.get('Push_production'),
-		gateways,
 		uniqueId: settings.get('uniqueID'),
-		async getAuthorization() {
-			return `Bearer ${await getWorkspaceAccessToken()}`;
-		},
 	});
 });
