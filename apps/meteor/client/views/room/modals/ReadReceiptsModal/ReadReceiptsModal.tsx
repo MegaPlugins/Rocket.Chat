@@ -1,9 +1,3 @@
-declare module '@rocket.chat/ddp-client' {
-	interface ServerMethods {
-		getReadReceipts(params: { messageId: string }): Promise<import('@rocket.chat/core-typings').ReadReceipt[]>;
-	}
-}
-
 import type { IMessage, ReadReceipt } from '@rocket.chat/core-typings';
 import { useMethod, useToastMessageDispatch, useTranslation } from '@rocket.chat/ui-contexts';
 import { useQuery } from '@tanstack/react-query';
@@ -55,3 +49,9 @@ const ReadReceiptsModal = ({ messageId, onClose }: ReadReceiptsModalProps): Reac
 };
 
 export default ReadReceiptsModal;
+
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		getReadReceipts(params: { messageId: string }): Promise<import('@rocket.chat/core-typings').ReadReceipt[]>;
+	}
+}
