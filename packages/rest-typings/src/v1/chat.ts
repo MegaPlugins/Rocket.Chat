@@ -10,6 +10,7 @@ const ajv = new Ajv({
 type ChatSendMessage = {
 	message: Partial<IMessage>;
 	previewUrls?: string[];
+	fansclubeHistoricalImport?: boolean;
 };
 
 const chatSendMessageSchema = {
@@ -69,13 +70,14 @@ const chatSendMessageSchema = {
 				},
 			},
 		},
-		previewUrls: {
+\t\tpreviewUrls: {
 			type: 'array',
 			items: {
 				type: 'string',
 			},
 			nullable: true,
 		},
+		fansclubeHistoricalImport: { type: 'boolean', nullable: true },
 	},
 	required: ['message'],
 	additionalProperties: false,
