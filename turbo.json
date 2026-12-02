@@ -1,58 +1,86 @@
 {
 	"$schema": "https://turborepo.org/schema.json",
-	"globalDependencies": ["tsconfig.base.json", "tsconfig.base.server.json", "tsconfig.base.client.json"],
+	"globalDependencies": [
+		"tsconfig.base.json",
+		"tsconfig.base.server.json",
+		"tsconfig.base.client.json"
+	],
 	"tasks": {
 		"build-preview": {
-			"dependsOn": ["^build"],
-			"outputs": ["storybook-static/**", ".storybook/**", "dist/**"]
+			"dependsOn": [
+				"^build"
+			],
+			"outputs": [
+				"storybook-static/**",
+				".storybook/**",
+				"dist/**"
+			]
 		},
 		".:build-preview-move": {
-			"dependsOn": ["^build-preview"],
+			"dependsOn": [
+				"^build-preview"
+			],
 			"cache": false
 		},
 		"build": {
-			"dependsOn": ["^build"],
-			"outputs": ["dist/**"]
+			"dependsOn": [
+				"^build"
+			],
+			"outputs": [
+				"dist/**"
+			]
 		},
 		"testunit": {
-			"dependsOn": ["build"],
-			"outputs": ["coverage/**"]
+			"dependsOn": [
+				"build"
+			],
+			"outputs": [
+				"coverage/**"
+			]
 		},
 		"lint": {
-			"dependsOn": ["build"],
+			"dependsOn": [
+				"build"
+			],
 			"outputs": []
 		},
 		"translation-check": {
 			"outputs": []
 		},
 		"typecheck": {
-			"dependsOn": ["^build"],
+			"dependsOn": [
+				"^build"
+			],
 			"outputs": []
 		},
 		"dev": {
-			"dependsOn": ["^dev"],
+			"dependsOn": [
+				"^dev"
+			],
 			"cache": false
 		},
 		"dsv": {
-			"dependsOn": ["build"],
+			"dependsOn": [
+				"build"
+			],
 			"cache": false
 		},
 		"ms": {
-			"dependsOn": ["^build"]
+			"dependsOn": [
+				"^build"
+			]
 		},
 		"@rocket.chat/meteor#build": {
-			"dependsOn": ["^build"],
+			"dependsOn": [
+				"^build"
+			],
 			"cache": false
 		},
 		"@rocket.chat/meteor#build:ci": {
-			"dependsOn": ["^build"],
+			"dependsOn": [
+				"^build"
+			],
 			"cache": false
-		},
-
-		"@rocket.chat/ddp-streamer#build": {
-			"dependsOn": ["^build"],
-			"outputs": ["dist/**"],
-			"inputs": ["../../../apps/meteor/server/**", "./src/**"]
 		}
 	}
 }
