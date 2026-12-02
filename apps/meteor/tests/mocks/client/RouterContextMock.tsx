@@ -42,9 +42,6 @@ const buildRoutePath = (to: To): LocationPathname | `${LocationPathname}?${Locat
 
 			case 'audit-log':
 				return `/audit-log${encodeSearchParameters(search)}`;
-
-			case 'marketplace':
-				return `/marketplace/${params.context}/${params.page}${encodeSearchParameters(search)}`;
 		}
 
 		return (compile(name, { encode: encodeURIComponent })(params) + encodeSearchParameters(search)) as
