@@ -1,5 +1,5 @@
 import { Apps, AppEvents } from '@rocket.chat/apps';
-import { Omnichannel } from '@rocket.chat/core-services';
+import { api, Omnichannel } from '@rocket.chat/core-services';
 import type { ILivechatDepartment } from '@rocket.chat/core-typings';
 import {
 	LivechatInquiryStatus,
@@ -15,7 +15,6 @@ import { Random } from '@rocket.chat/random';
 import { Match, check } from 'meteor/check';
 import { Meteor } from 'meteor/meteor';
 
-import { dispatchInquiryPosition } from '../../../../ee/app/livechat-enterprise/server/lib/Helper';
 import { callbacks } from '../../../../lib/callbacks';
 import { sendNotification } from '../../../lib/server';
 import {
@@ -28,6 +27,14 @@ import { i18n } from '../../../utils/lib/i18n';
 import { createLivechatRoom, createLivechatInquiry, allowAgentSkipQueue } from './Helper';
 import { Livechat } from './LivechatTyped';
 import { RoutingManager } from './RoutingManager';
+
+const dispatchInquiryPosition = async (inquiry: { position?: number; rid: string }): Promise<void> => {
+	if (inquiry.position === undefined) return;
+	await api.broadcast('omnichannel.room', inquiry.rid, {
+		type: 'queueData',
+		data: { spot: inquiry.position + 1 },
+	});
+};
 import { getInquirySortMechanismSetting } from './settings';
 
 const logger = new Logger('QueueManager');
