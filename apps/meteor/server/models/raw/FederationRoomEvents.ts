@@ -3,6 +3,8 @@ import type { IRoom, ISubscription, IUser, IFederationEvent } from '@rocket.chat
 import type { IFederationRoomEventsModel } from '@rocket.chat/model-typings';
 import type { Db, DeleteResult, IndexDescription } from 'mongodb';
 
+import { FederationEventsModel } from './FederationEvents';
+
 // Keep the legacy federation event model self-contained. The federation application
 // module is intentionally absent from the independent FansClube runtime.
 const contextDefinitions = {
@@ -13,8 +15,6 @@ const contextDefinitions = {
 		},
 	},
 };
-import { FederationEventsModel } from './FederationEvents';
-
 const { type, contextQuery } = contextDefinitions.ROOM;
 
 export class FederationRoomEvents extends FederationEventsModel implements IFederationRoomEventsModel {
