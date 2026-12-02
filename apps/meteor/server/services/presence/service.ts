@@ -13,7 +13,7 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 	protected name = 'presence';
 
 	private broadcastEnabled = true;
-	private readonly activeConnections = new Set<string>();
+	private readonly activeConnections = new Map<string, string>();
 	private peakConnections = 0;
 
 	async newConnection(
@@ -30,7 +30,7 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 			instanceId: nodeId,
 			status: UserStatus.ONLINE,
 		});
-		this.activeConnections.add(session);
+		this.activeConnections.set(session, nodeId);
 		this.peakConnections = Math.max(this.peakConnections, this.activeConnections.size);
 		await this.updateUserPresence(uid);
 
@@ -65,6 +65,11 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 		}
 
 		for (const user of affectedUsers) {
+			for (const connection of user.connections || []) {
+				if (connection.instanceId === nodeID && this.activeConnections.get(connection.id) === nodeID) {
+					this.activeConnections.delete(connection.id);
+				}
+			}
 			await this.updateUserPresence(user._id);
 		}
 		return affectedUsers.map(({ _id }) => _id);
