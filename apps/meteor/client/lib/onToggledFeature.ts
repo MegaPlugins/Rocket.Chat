@@ -1,11 +1,10 @@
-import type { LicenseModule } from '@rocket.chat/core-typings';
 import { QueryObserver } from '@tanstack/react-query';
 
 import { fetchFeatures } from './fetchFeatures';
 import { queryClient } from './queryClient';
 
 export const onToggledFeature = (
-	feature: LicenseModule,
+	feature: string,
 	{
 		up,
 		down,
@@ -15,7 +14,7 @@ export const onToggledFeature = (
 	},
 ): (() => void) => {
 	const observer = new QueryObserver(queryClient, {
-		queryKey: ['ee.features'],
+		queryKey: ['fansclube.capabilities'],
 		queryFn: fetchFeatures,
 		staleTime: Infinity,
 	});
