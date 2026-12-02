@@ -545,8 +545,10 @@ export const FileUpload = {
 					}
 					const { FansClubeMediaService } = await import('./FansClubeMediaService');
 					const signedUrl = await FansClubeMediaService.download(user._id, file._id);
+					const forceDownload = query.download === '1' || query.download === 'true';
 					res.setHeader('Cache-Control', 'private, no-store');
 					res.setHeader('Referrer-Policy', 'no-referrer');
+					res.setHeader('Content-Disposition', `${forceDownload ? 'attachment' : 'inline'}; filename="${encodeURIComponent(file.name || 'file')}"`);
 					res.setHeader('Location', signedUrl);
 					res.writeHead(302); res.end();
 				} catch {
