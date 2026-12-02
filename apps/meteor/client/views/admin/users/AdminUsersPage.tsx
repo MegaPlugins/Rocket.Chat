@@ -119,6 +119,7 @@ const AdminUsersPage = (): ReactElement => {
 						paginationData={paginationData}
 						sortData={sortData}
 						tab={tab}
+						isSeatsCapExceeded={false}
 						roleData={data}
 						onReload={handleReload}
 					/>
