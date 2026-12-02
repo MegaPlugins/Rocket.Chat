@@ -124,7 +124,7 @@ export class FansClubeMediaService {
 		}
 	}
 
-	static async download(userId: string, fileId: string) {
+	static async download(userId: string, fileId: string, forceDownload = false, filename = 'file') {
 		const record = await FansClubeMediaJournal.findByFinalId(fileId);
 		if (!record || record.state !== 'published') throw new Error('Media unavailable');
 		await authorize(userId, record.roomId, false);
@@ -135,7 +135,7 @@ export class FansClubeMediaService {
 		if (!file || file.store !== externalStore || file.rid !== record.roomId || !message ||
 			message.rid !== record.roomId || message.file?._id !== fileId || message._hidden) throw new Error('Media unavailable');
 		const { storage } = await FansClubeStorageManagement.fromMountedSecrets().resolveMediaStorage(record.ownerId, record.storageId);
-		return storage.createDownloadUrl(record.roomId, fileId);
+		return storage.createDownloadUrl(record.roomId, fileId, filename, forceDownload);
 	}
 
 	/** Recover proven publications; ambiguous missing messages are quarantined, never
