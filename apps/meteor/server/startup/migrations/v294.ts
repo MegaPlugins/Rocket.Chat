@@ -2,8 +2,12 @@ import { Apps } from '@rocket.chat/apps';
 import type { AppSignatureManager } from '@rocket.chat/apps-engine/server/managers/AppSignatureManager';
 import type { IAppStorageItem } from '@rocket.chat/apps-engine/server/storage';
 
-import type { AppRealStorage } from '../../../ee/server/apps/storage';
 import { addMigration } from '../../lib/migrations';
+
+type FansClubeAppStorage = {
+	retrieveAll(): Promise<Map<string, IAppStorageItem>>;
+	update(app: IAppStorageItem): Promise<void>;
+};
 
 addMigration({
 	version: 294,
@@ -15,7 +19,7 @@ addMigration({
 		Apps.initialize();
 
 		const sigMan = Apps.getManager()?.getSignatureManager() as AppSignatureManager;
-		const appsStorage = Apps.getStorage() as AppRealStorage;
+		const appsStorage = Apps.getStorage() as unknown as FansClubeAppStorage;
 
 		const apps = await appsStorage.retrieveAll();
 
