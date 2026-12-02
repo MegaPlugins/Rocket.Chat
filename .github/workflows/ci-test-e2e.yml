@@ -27,8 +27,6 @@ on:
       gh-docker-tag:
         required: true
         type: string
-      transporter:
-        type: string
       mongodb-version:
         default: "['5.0', '7.0']"
         required: false
