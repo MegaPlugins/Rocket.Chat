@@ -7,7 +7,7 @@ import { createContext } from 'react';
 import type { IAppExternalURL, ICategory } from '../apps/@types/IOrchestrator';
 import type { AsyncState } from '../lib/asyncState';
 import { AsyncStatePhase } from '../lib/asyncState';
-import type { App } from '../views/marketplace/types';
+import type { App } from '../apps/@types/App';
 
 export interface IAppsOrchestrator {
 	load(): Promise<void>;
