@@ -145,6 +145,11 @@ class RoomCoordinatorClient extends RoomCoordinator {
 				return false;
 			}
 
+			const currentUserId = Meteor.userId();
+			if (currentUserId && (ChatSubscription.isUserInRole(currentUserId, 'owner', room._id) || ChatSubscription.isUserInRole(currentUserId, 'moderator', room._id))) {
+				return false;
+			}
+
 			if (hasPermission('post-readonly', room._id)) {
 				return false;
 			}

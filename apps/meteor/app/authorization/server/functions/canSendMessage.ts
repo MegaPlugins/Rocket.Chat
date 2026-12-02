@@ -10,6 +10,7 @@ const subscriptionOptions = {
 	projection: {
 		blocked: 1,
 		blocker: 1,
+		roles: 1,
 	},
 };
 
@@ -34,8 +35,12 @@ export async function validateRoomMessagePermissionsAsync(
 	}
 
 	if (room.ro === true && !(await hasPermissionAsync(uid, 'post-readonly', room._id))) {
+		// Channel owners and moderators retain the ability to publish in read-only
+		// channels, matching Telegram channel administration semantics.
+		const subscription = await Subscriptions.findOneByRoomIdAndUserId(room._id, uid, { projection: { roles: 1 } });
+		const isRoomAdministrator = Boolean(subscription?.roles?.some((role) => role === 'owner' || role === 'moderator'));
 		// Unless the user was manually unmuted
-		if (username && !(room.unmuted || []).includes(username)) {
+		if (!isRoomAdministrator && username && !(room.unmuted || []).includes(username)) {
 			throw new Error("You can't send messages because the room is readonly.");
 		}
 	}
