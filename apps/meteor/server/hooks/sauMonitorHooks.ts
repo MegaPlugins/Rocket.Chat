@@ -5,7 +5,6 @@ import { Accounts } from 'meteor/accounts-base';
 import { Meteor } from 'meteor/meteor';
 
 import type { ILoginAttempt } from '../../app/authentication/server/ILoginAttempt';
-import { deviceManagementEvents } from '../services/device-management/events';
 import { sauEvents } from '../services/sauMonitor/events';
 
 Accounts.onLogin((info: ILoginAttempt) => {
@@ -30,7 +29,6 @@ Accounts.onLogin((info: ILoginAttempt) => {
 		},
 	};
 	sauEvents.emit('accounts.login', eventObject);
-	deviceManagementEvents.emit('device-login', eventObject);
 });
 
 Accounts.onLogout((info) => {
