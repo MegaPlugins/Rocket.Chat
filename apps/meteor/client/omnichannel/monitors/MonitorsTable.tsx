@@ -1,9 +1,3 @@
-declare module '@rocket.chat/ddp-client' {
-	interface ServerMethods {
-		'livechat:removeMonitor'(username: string): void;
-		'livechat:addMonitor'(username: string): void;
-	}
-}
 import {
 	IconButton,
 	Pagination,
@@ -211,3 +205,10 @@ const MonitorsTable = () => {
 };
 
 export default MonitorsTable;
+
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		'livechat:removeMonitor'(username: string): void;
+		'livechat:addMonitor'(username: string): void;
+	}
+}
