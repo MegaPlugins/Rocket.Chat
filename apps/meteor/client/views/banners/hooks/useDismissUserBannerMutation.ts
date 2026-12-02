@@ -15,6 +15,6 @@ export const useDismissUserBannerMutation = () => {
 
 declare module '@rocket.chat/ddp-client' {
 	interface ServerMethods {
-		'banner/dismiss'(bannerId: string): Promise<void>;
+		'banner/dismiss'(bannerId: string): void;
 	}
 }
