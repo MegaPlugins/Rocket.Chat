@@ -1,8 +1,3 @@
-declare module '@rocket.chat/ddp-client' {
-	interface ServerMethods {
-		'livechat:removeTag'(tagId: string): void;
-	}
-}
 import { useMutableCallback } from '@rocket.chat/fuselage-hooks';
 import { useSetModal, useToastMessageDispatch, useRouter, useMethod, useTranslation } from '@rocket.chat/ui-contexts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -37,3 +32,9 @@ export const useRemoveTag = () => {
 
 	return handleDeleteTag;
 };
+
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		'livechat:removeTag'(tagId: string): void;
+	}
+}
