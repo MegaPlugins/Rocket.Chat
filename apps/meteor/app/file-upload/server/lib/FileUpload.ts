@@ -533,6 +533,28 @@ export const FileUpload = {
 	},
 
 	get(file: IUpload, req: http.IncomingMessage, res: http.ServerResponse, next: NextFunction) {
+		if (file.store === 'FansClubeExternal:Uploads') {
+			void (async () => {
+				try {
+					const { query } = URL.parse(req.url || '', true);
+					const uid = (query.rc_uid as string | undefined) || cookie.get('rc_uid', req.headers.cookie || '') || (req.headers['x-user-id'] as string | undefined);
+					const token = (query.rc_token as string | undefined) || cookie.get('rc_token', req.headers.cookie || '') || (req.headers['x-auth-token'] as string | undefined);
+					const user = uid && token && await Users.findOneByIdAndLoginToken(uid, hashLoginToken(token), { projection: { _id: 1 } });
+					if (!user || !(await this.requestCanAccessFiles(req, file))) {
+						res.writeHead(403); res.end(); return;
+					}
+					const { FansClubeMediaService } = await import('./FansClubeMediaService');
+					const signedUrl = await FansClubeMediaService.download(user._id, file._id);
+					res.setHeader('Cache-Control', 'private, no-store');
+					res.setHeader('Referrer-Policy', 'no-referrer');
+					res.setHeader('Location', signedUrl);
+					res.writeHead(302); res.end();
+				} catch {
+					res.writeHead(404); res.end();
+				}
+			})();
+			return;
+		}
 		const store = this.getStoreByName(file.store);
 		if (store?.get) {
 			return store.get(file, req, res, next);
