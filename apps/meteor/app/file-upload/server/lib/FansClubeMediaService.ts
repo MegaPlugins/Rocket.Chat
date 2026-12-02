@@ -4,7 +4,6 @@ import sharp from 'sharp';
 
 import { canAccessRoomIdAsync } from '../../../authorization/server/functions/canAccessRoom';
 import { canSendMessageAsync } from '../../../authorization/server/functions/canSendMessage';
-import { applyAirGappedRestrictionsValidation } from '../../../license/server/airGappedRestrictionsWrapper';
 import { settings } from '../../../settings/server';
 import { executeSendMessage } from '../../../lib/server/methods/sendMessage';
 import { fileUploadIsValidContentType } from '../../../utils/server/restrictions';
@@ -113,10 +112,10 @@ export class FansClubeMediaService {
 			} else {
 				attachment.format = record.name.includes('.') ? record.name.split('.').pop() : '';
 			}
-			await applyAirGappedRestrictionsValidation(() => executeSendMessage(userId, {
+			await executeSendMessage(userId, {
 				_id: record.messageId, rid: roomId, msg: caption, groupable: false, ...(metadata.tmid ? { tmid: metadata.tmid } : {}),
 				file: ref, files: [ref], attachments: [attachment as any],
-			}));
+			});
 			const message = await Messages.findOneById(record.messageId);
 			if (!message || message.rid !== roomId || message.u._id !== userId || message.file?._id !== record.finalId) throw new Error('Media message not published');
 			await FansClubeMediaJournal.publish(record);
