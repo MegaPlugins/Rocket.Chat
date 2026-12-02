@@ -71,8 +71,8 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 	}
 
 	async setStatus(uid: string, status: UserStatus, statusText?: string): Promise<boolean> {
-		const user = await Users.findOneById<Pick<IUser, 'username' | 'roles' | 'status'>>(uid, {
-			projection: { username: 1, roles: 1, status: 1 },
+		const user = await Users.findOneById<Pick<IUser, 'username' | 'roles' | 'status' | 'name'>>(uid, {
+			projection: { username: 1, roles: 1, status: 1, name: 1 },
 		});
 		if (!user) {
 			return false;
@@ -89,7 +89,7 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 		});
 
 		if (result.modifiedCount) {
-			this.broadcast({ _id: uid, username: user.username, roles: user.roles || [], status: resolvedStatus, statusText }, user.status);
+			this.broadcast({ _id: uid, username: user.username, name: user.name, roles: user.roles || [], status: resolvedStatus, statusText }, user.status);
 		}
 		return Boolean(result.modifiedCount);
 	}
@@ -101,8 +101,8 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 	}
 
 	async updateUserPresence(uid: string): Promise<void> {
-		const user = await Users.findOneById<Pick<IUser, 'username' | 'statusDefault' | 'statusText' | 'roles' | 'status'>>(uid, {
-			projection: { username: 1, statusDefault: 1, statusText: 1, roles: 1, status: 1 },
+		const user = await Users.findOneById<Pick<IUser, 'username' | 'statusDefault' | 'statusText' | 'roles' | 'status' | 'name'>>(uid, {
+			projection: { username: 1, statusDefault: 1, statusText: 1, roles: 1, status: 1, name: 1 },
 		});
 		if (!user) {
 			return;
@@ -120,7 +120,7 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 		const result = await Users.updateStatusById(uid, { status, statusConnection: connectionStatus });
 		if (result.modifiedCount) {
 			this.broadcast(
-				{ _id: uid, username: user.username, roles: user.roles || [], status, statusText: user.statusText },
+				{ _id: uid, username: user.username, name: user.name, roles: user.roles || [], status, statusText: user.statusText },
 				user.status,
 			);
 		}
@@ -160,7 +160,7 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 	}
 
 	private broadcast(
-		user: Pick<IUser, '_id' | 'username' | 'status' | 'statusText' | 'roles'>,
+		user: Pick<IUser, '_id' | 'username' | 'name' | 'status' | 'statusText' | 'roles'>,
 		previousStatus: UserStatus | undefined,
 	): void {
 		if (!this.broadcastEnabled) {
