@@ -14,5 +14,4 @@ import('./polyfills')
 	.then(() => import('./ecdh'))
 	.then(() => import('./importPackages'))
 	.then(() => Promise.all([import('./methods'), import('./startup')]))
-	.then(() => import('./omnichannel'))
-	.then(() => Promise.all([import('./views/admin'), import('./views/marketplace'), import('./views/account')]));
+	.then(() => Promise.all([import('./views/admin'), import('./views/account')]));
