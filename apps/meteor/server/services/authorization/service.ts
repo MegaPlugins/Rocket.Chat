@@ -1,5 +1,5 @@
 import type { IAuthorization, RoomAccessValidator } from '@rocket.chat/core-services';
-import { License, ServiceClass } from '@rocket.chat/core-services';
+import { ServiceClass } from '@rocket.chat/core-services';
 import type { IUser, IRole, IRoom, ISubscription, IRocketChatRecord } from '@rocket.chat/core-typings';
 import { Subscriptions, Rooms, Users, Roles, Permissions } from '@rocket.chat/models';
 import mem from 'mem';
@@ -38,22 +38,6 @@ export class Authorization extends ServiceClass implements IAuthorization {
 		});
 	}
 
-	async started(): Promise<void> {
-		try {
-			if (!(await License.hasValidLicense())) {
-				return;
-			}
-
-			const permissions = await License.getGuestPermissions();
-			if (!permissions) {
-				return;
-			}
-
-			AuthorizationUtils.addRolePermissionWhiteList('guest', permissions);
-		} catch (error) {
-			console.error('Authorization Service did not start correctly', error);
-		}
-	}
 
 	async hasAllPermission(userId: string, permissions: string[], scope?: string): Promise<boolean> {
 		if (!userId) {
