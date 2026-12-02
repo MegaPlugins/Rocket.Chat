@@ -1,7 +1,9 @@
 import type { UseQueryResult } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 
-import { useLicenseBase } from './useLicense';
-
-export const useIsEnterprise = (): UseQueryResult<{ isEnterprise: boolean }> => {
-	return useLicenseBase({ select: (data) => ({ isEnterprise: Boolean(data?.license.license) }) });
-};
+/** FansClube has no Rocket.Chat Enterprise edition state. */
+export const useIsEnterprise = (): UseQueryResult<{ isEnterprise: boolean }> =>
+	useQuery(['fansclube.edition'], async () => ({ isEnterprise: false }), {
+		staleTime: Infinity,
+		initialData: { isEnterprise: false },
+	});
