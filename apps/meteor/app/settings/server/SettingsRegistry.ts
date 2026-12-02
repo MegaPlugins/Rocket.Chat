@@ -131,9 +131,9 @@ export class SettingsRegistry {
 			wizardRequiredSettings,
 		);
 
-		if (isSettingEnterprise(settingFromCode) && !('invalidValue' in settingFromCode)) {
-			SystemLogger.error(`Enterprise setting ${_id} is missing the invalidValue option`);
-			throw new Error(`Enterprise setting ${_id} is missing the invalidValue option`);
+		if (isSettingEnterprise(settingFromCode)) {
+			// Enterprise settings are not part of the FansClube distribution.
+			return;
 		}
 
 		const settingFromCodeOverwritten = overwriteSetting(settingFromCode);
