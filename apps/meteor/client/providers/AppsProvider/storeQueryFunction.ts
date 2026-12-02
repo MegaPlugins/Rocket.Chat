@@ -1,6 +1,6 @@
 import { type UseQueryResult } from '@tanstack/react-query';
 
-import type { App } from '../../views/marketplace/types';
+import type { App } from '../../apps/@types/App';
 
 const sortByName = (apps: App[]): App[] => apps.sort((a, b) => (a.name.toLowerCase() > b.name.toLowerCase() ? 1 : -1));
 
