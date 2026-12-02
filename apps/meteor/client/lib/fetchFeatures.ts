@@ -10,6 +10,6 @@ export const fetchFeatures = (): Promise<string[]> =>
 
 declare module '@rocket.chat/ddp-client' {
 	interface ServerMethods {
-		'fansclube:getCapabilities'(): Promise<string[]>;
+		'fansclube:getCapabilities'(): string[];
 	}
 }
