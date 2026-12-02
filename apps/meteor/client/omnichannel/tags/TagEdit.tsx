@@ -1,6 +1,6 @@
 declare module '@rocket.chat/ddp-client' {
 	interface ServerMethods {
-		'livechat:saveTag'(_id: string, data: { name: string; description: string }, departments: string[]): Promise<void>;
+		'livechat:saveTag'(_id: string, data: { name: string; description: string }, departments: string[]): void;
 	}
 }
 import type { ILivechatDepartment, ILivechatTag, Serialized } from '@rocket.chat/core-typings';
