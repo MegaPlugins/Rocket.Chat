@@ -1,13 +1,10 @@
-import type { LicenseInfo } from '@rocket.chat/core-typings';
-import { Callout, ContextualbarIcon, Icon, Skeleton, Tabs, TabsItem } from '@rocket.chat/fuselage';
+import { Icon, Skeleton, Tabs, TabsItem } from '@rocket.chat/fuselage';
 import { useDebouncedValue } from '@rocket.chat/fuselage-hooks';
 import type { OptionProp } from '@rocket.chat/ui-client';
-import { ExternalLink } from '@rocket.chat/ui-client';
 import { useRouteParameter, useTranslation, useRouter, useEndpoint } from '@rocket.chat/ui-contexts';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Trans } from 'react-i18next';
 
 import {
 	Contextualbar,
@@ -19,15 +16,11 @@ import {
 import { usePagination } from '../../../components/GenericTable/hooks/usePagination';
 import { useSort } from '../../../components/GenericTable/hooks/useSort';
 import { Page, PageHeader, PageContent } from '../../../components/Page';
-import { useLicenseLimitsByBehavior } from '../../../hooks/useLicenseLimitsByBehavior';
-import { useShouldPreventAction } from '../../../hooks/useShouldPreventAction';
-import { useCheckoutUrl } from '../subscription/hooks/useCheckoutUrl';
 import AdminInviteUsers from './AdminInviteUsers';
 import AdminUserCreated from './AdminUserCreated';
 import AdminUserForm from './AdminUserForm';
 import AdminUserFormWithData from './AdminUserFormWithData';
 import AdminUserInfoWithData from './AdminUserInfoWithData';
-import AdminUserUpgrade from './AdminUserUpgrade';
 import UsersPageHeaderContent from './UsersPageHeaderContent';
 import UsersTable from './UsersTable';
 import useFilteredUsers from './hooks/useFilteredUsers';
@@ -46,17 +39,12 @@ export type UsersTableSortingOption = 'name' | 'username' | 'emails.address' | '
 const AdminUsersPage = (): ReactElement => {
 	const t = useTranslation();
 
-	const seatsCap = useSeatsCap();
-
-	const isSeatsCapExceeded = useShouldPreventAction('activeUsers');
-	const { prevent_action: preventAction } = useLicenseLimitsByBehavior() ?? {};
-	const manageSubscriptionUrl = useCheckoutUrl();
 
 	const router = useRouter();
 	const context = useRouteParameter('context');
 	const id = useRouteParameter('id');
 
-	const isCreateUserDisabled = useShouldPreventAction('activeUsers');
+	const isCreateUserDisabled = false;
 
 	const getRoles = useEndpoint('GET', '/v1/roles.list');
 	const { data, error } = useQuery(['roles'], async () => getRoles());
@@ -82,7 +70,6 @@ const AdminUsersPage = (): ReactElement => {
 	const pendingUsersCount = usePendingUsersCount(filteredUsersQueryResult.data?.users);
 
 	const handleReload = (): void => {
-		seatsCap?.reload();
 		filteredUsersQueryResult?.refetch();
 	};
 
@@ -102,31 +89,14 @@ const AdminUsersPage = (): ReactElement => {
 		[context, isCreateUserDisabled],
 	);
 
-	const toTranslationKey = (key: keyof LicenseInfo['limits']) => t(`subscription.callout.${key}`);
 
 	return (
 		<Page flexDirection='row'>
 			<Page>
 				<PageHeader title={t('Users')}>
-					<UsersPageHeaderContent isSeatsCapExceeded={isSeatsCapExceeded} seatsCap={seatsCap} />
+					<UsersPageHeaderContent />
 				</PageHeader>
-				{preventAction?.includes('activeUsers') && (
-					<Callout type='danger' title={t('subscription.callout.servicesDisruptionsOccurring')} mbe={19} mi={24}>
-						<Trans i18nKey='subscription.callout.description.limitsExceeded' count={preventAction.length}>
-							Your workspace exceeded the <>{{ val: preventAction.map(toTranslationKey) }}</> license limit.
-							<ExternalLink
-								to={manageSubscriptionUrl({
-									target: 'callout',
-									action: 'prevent_action',
-									limits: preventAction.join(','),
-								})}
-							>
-								Manage your subscription
-							</ExternalLink>
-							to increase limits.
-						</Trans>
-					</Callout>
-				)}
+
 				<Tabs>
 					<TabsItem selected={!tab || tab === 'all'} onClick={() => handleTabChange('all')}>
 						{t('All')}
@@ -150,7 +120,6 @@ const AdminUsersPage = (): ReactElement => {
 						paginationData={paginationData}
 						sortData={sortData}
 						tab={tab}
-						isSeatsCapExceeded={isSeatsCapExceeded}
 						roleData={data}
 						onReload={handleReload}
 					/>
@@ -160,7 +129,6 @@ const AdminUsersPage = (): ReactElement => {
 				<ContextualbarDialog>
 					<Contextualbar>
 						<ContextualbarHeader>
-							{context === 'upgrade' && <ContextualbarIcon name='user-plus' />}
 							<ContextualbarTitle>
 								{context === 'info' && t('User_Info')}
 								{context === 'edit' && t('Edit_User')}
@@ -182,7 +150,6 @@ const AdminUsersPage = (): ReactElement => {
 						)}
 						{!isRoutePrevented && context === 'created' && id && <AdminUserCreated uid={id} />}
 						{!isRoutePrevented && context === 'invite' && <AdminInviteUsers />}
-						{isRoutePrevented && <AdminUserUpgrade />}
 					</Contextualbar>
 				</ContextualbarDialog>
 			)}
