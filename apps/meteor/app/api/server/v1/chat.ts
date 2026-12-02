@@ -21,7 +21,6 @@ import { processWebhookMessage } from '../../../lib/server/functions/processWebh
 import { authorizeFansClubeHistoricalTimestamp } from '../../../lib/server/methods/fansClubeHistoricalTimestamp';
 import { executeSendMessage } from '../../../lib/server/methods/sendMessage';
 import { executeUpdateMessage } from '../../../lib/server/methods/updateMessage';
-import { applyAirGappedRestrictionsValidation } from '../../../license/server/airGappedRestrictionsWrapper';
 import { OEmbed } from '../../../oembed/server/server';
 import { executeSetReaction } from '../../../reactions/server/setReaction';
 import { settings } from '../../../settings/server';
@@ -162,10 +161,12 @@ API.v1.addRoute(
 	{ authRequired: true },
 	{
 		async post() {
-			if (!this.user.username) {
+			const user = this.user;
+			const username = user.username;
+			if (!username) {
 				throw new Meteor.Error('error-invalid-user', 'Username is required');
 			}
-			const messageReturn = (await applyAirGappedRestrictionsValidation(() => processWebhookMessage(this.bodyParams, this.user as typeof this.user & { username: string })))[0];
+			const messageReturn = (await processWebhookMessage(this.bodyParams, { ...user, username }))[0];
 
 			if (!messageReturn) {
 				return API.v1.failure('unknown-error');
@@ -229,9 +230,7 @@ API.v1.addRoute(
 			if (historicalTimestamp && (this.bodyParams.message.tmid || this.bodyParams.message.t || this.bodyParams.message.tshow)) {
 				throw new Meteor.Error('error-invalid-params', 'Historical import supports ordinary channel messages only');
 			}
-			const sent = await applyAirGappedRestrictionsValidation(() =>
-				executeSendMessage(this.userId, this.bodyParams.message as Pick<IMessage, 'rid'>, this.bodyParams.previewUrls, historicalTimestamp),
-			);
+			const sent = await executeSendMessage(this.userId, this.bodyParams.message as Pick<IMessage, 'rid'>, this.bodyParams.previewUrls, historicalTimestamp);
 			const [message] = await normalizeMessagesForUser([sent], this.userId);
 
 			return API.v1.success({
@@ -334,17 +333,15 @@ API.v1.addRoute(
 			const msgFromBody = this.bodyParams.text;
 
 			// Permission checks are already done in the updateMessage method, so no need to duplicate them
-			await applyAirGappedRestrictionsValidation(() =>
-				executeUpdateMessage(
-					this.userId,
-					{
-						_id: msg._id,
-						msg: msgFromBody,
-						rid: msg.rid,
-						customFields: this.bodyParams.customFields as Record<string, any> | undefined,
-					},
-					this.bodyParams.previewUrls,
-				),
+			await executeUpdateMessage(
+				this.userId,
+				{
+					_id: msg._id,
+					msg: msgFromBody,
+					rid: msg.rid,
+					customFields: this.bodyParams.customFields as Record<string, any> | undefined,
+				},
+				this.bodyParams.previewUrls,
 			);
 
 			const updatedMessage = await Messages.findOneById(msg._id);
