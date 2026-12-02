@@ -9,6 +9,7 @@ export type StorageConfig = {
 };
 export type ObjectMetadata = { ContentLength?: number; ContentType?: string; ETag?: string };
 export interface ObjectStorageClient {
+	getObject?(params: { Bucket: string; Key: string; IfMatch: string; Range: string }): { promise(): Promise<{ Body?: unknown; ContentLength?: number }> };
 	copyObject?(params: { Bucket: string; Key: string; CopySource: string; CopySourceIfMatch: string; MetadataDirective: 'COPY' }): { promise(): Promise<unknown> };
 	getSignedUrlPromise(operation: string, params: Record<string, unknown>): Promise<string>;
 	headBucket(params: { Bucket: string }): { promise(): Promise<unknown> };
@@ -89,6 +90,15 @@ export class FansClubeObjectStorage {
 			CopySourceIfMatch: metadata.ETag, MetadataDirective: 'COPY',
 		}).promise();
 		return this.confirmUpload(roomId, finalId, type, bytes);
+	}
+
+	/** Read only the immutable promoted object, never the reusable staging URL. */
+	async readFinalContent(roomId: string, finalId: string, type: string, bytes: number): Promise<Buffer> {
+		const metadata = await this.confirmUpload(roomId, finalId, type, bytes);
+		if (!metadata.ETag || !this.client.getObject) throw new Error('Content validation unavailable');
+		const result = await this.client.getObject({ Bucket: this.bucket, Key: this.key(roomId, finalId), IfMatch: metadata.ETag, Range: 'bytes=0-' + (bytes - 1) }).promise();
+		if (!Buffer.isBuffer(result.Body) || result.Body.length !== bytes || result.ContentLength !== bytes) throw new Error('Invalid object content');
+		return result.Body;
 	}
 
 	/** Schedule cleanup after the signed PUT expires as well as immediately after completion. */
