@@ -49,3 +49,39 @@ export type FansClubeEndpoints = {
 		POST: (params: { fileId: string }) => { url: string; expiresIn: number };
 	};
 };
+
+/**
+ * Legacy Community endpoint contracts still used by the existing admin and
+ * Omnichannel clients. These declarations describe existing server routes;
+ * they do not register new routes or restore Enterprise services.
+ */
+export type LegacyCommunityEndpoints = {
+	'/v1/roles.create': {
+		POST: (params: { name: string; scope?: string; description?: string }) => { role: any };
+	};
+	'/v1/roles.update': {
+		POST: (params: { roleId: string; data: Record<string, unknown> }) => { role: any };
+	};
+	'/v1/livechat/units': {
+		GET: (params?: Record<string, unknown>) => { units: any[]; total: number };
+		POST: (params: Record<string, unknown>) => { unit: any };
+	};
+	'/v1/livechat/units/:id': {
+		GET: () => { unit: any };
+		POST: (params: Record<string, unknown>) => { unit: any };
+		DELETE: () => void;
+	};
+	'/v1/livechat/units/:unitId/monitors': {
+		GET: (params?: Record<string, unknown>) => { monitors: any[]; total: number };
+		POST: (params: Record<string, unknown>) => void;
+	};
+	'/v1/livechat/business-hours': {
+		GET: (params?: Record<string, unknown>) => { businessHours: any[]; total: number };
+		POST: (params: Record<string, unknown>) => { businessHour: any };
+	};
+	'/v1/livechat/business-hours/:_id': {
+		GET: () => { businessHour: any };
+		PUT: (params: Record<string, unknown>) => { businessHour: any };
+		DELETE: () => void;
+	};
+};
