@@ -11,9 +11,6 @@ import type { App } from './@types/App';
 import type { IAppExternalURL, ICategory } from './@types/IOrchestrator';
 import { RealAppsEngineUIHost } from './RealAppsEngineUIHost';
 
-const isErrorObject = (e: unknown): e is { error: string } =>
-	typeof e === 'object' && e !== null && 'error' in e && typeof e.error === 'string';
-
 class AppClientOrchestrator {
 	private _appClientUIHost: AppsEngineUIHost;
 
