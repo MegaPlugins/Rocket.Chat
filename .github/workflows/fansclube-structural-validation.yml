@@ -63,6 +63,9 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: yarn build
 
+      - name: Build Base64 package declarations
+        run: yarn workspace @rocket.chat/base64 build
+
       - name: TypeScript validation
         run: yarn turbo run typecheck
 
