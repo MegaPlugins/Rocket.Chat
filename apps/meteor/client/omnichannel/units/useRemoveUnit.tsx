@@ -1,6 +1,6 @@
 declare module '@rocket.chat/ddp-client' {
 	interface ServerMethods {
-		'livechat:removeUnit'(unitId: string): Promise<void>;
+		'livechat:removeUnit'(unitId: string): void;
 	}
 }
 import { useMutableCallback } from '@rocket.chat/fuselage-hooks';
