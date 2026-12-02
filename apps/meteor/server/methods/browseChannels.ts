@@ -8,9 +8,6 @@ import { DDPRateLimiter } from 'meteor/ddp-rate-limiter';
 import { Meteor } from 'meteor/meteor';
 
 import { hasPermissionAsync } from '../../app/authorization/server/functions/hasPermission';
-import { federationSearchUsers } from '../../app/federation/server/handler';
-import { getFederationDomain } from '../../app/federation/server/lib/getFederationDomain';
-import { isFederationEnabled } from '../../app/federation/server/lib/isFederationEnabled';
 import { settings } from '../../app/settings/server';
 import { isTruthy } from '../../lib/isTruthy';
 import { trim } from '../../lib/utils/stringUtils';
@@ -206,26 +203,16 @@ const findUsers = async ({
 			bio: 1,
 			createdAt: 1,
 			...(viewFullOtherUserInfo && { emails: 1 }),
-			federation: 1,
 			avatarETag: 1,
 		},
 	};
 
-	type FederatedUser =
-		| IUser
-		| {
-				_id?: string;
-				username?: string;
-				name?: string;
-				bio?: string;
-				nickname?: string;
-				emails?: string;
-				federation?: unknown;
-				isRemote: true;
-		  };
+	if (workspace === 'external') {
+		return { total: 0, results: [] as IUser[] };
+	}
 
 	if (workspace === 'all') {
-		const { cursor, totalCount } = Users.findPaginatedByActiveUsersExcept<FederatedUser>(text, [], options, searchFields);
+		const { cursor, totalCount } = Users.findPaginatedByActiveUsersExcept<IUser>(text, [], options, searchFields);
 		const [results, total] = await Promise.all([cursor.toArray(), totalCount]);
 		return {
 			total,
@@ -248,12 +235,12 @@ const findUsers = async ({
 		};
 	}
 
-	const { cursor, totalCount } = Users.findPaginatedByActiveLocalUsersExcept<FederatedUser>(
+	const { cursor, totalCount } = Users.findPaginatedByActiveLocalUsersExcept<IUser>(
 		text,
 		[],
 		options,
 		searchFields,
-		getFederationDomain(),
+		'',
 	);
 	const [results, total] = await Promise.all([cursor.toArray(), totalCount]);
 	return {
@@ -280,27 +267,6 @@ const getUsers = async (
 
 	const { total, results } = await findUsers({ text, sort, pagination, workspace, viewFullOtherUserInfo });
 
-	// Try to find federated users, when applicable
-	if (isFederationEnabled() && workspace === 'external' && text.indexOf('@') !== -1) {
-		const users = await federationSearchUsers(text);
-
-		for (const user of users) {
-			if (results.find((e) => e._id === user._id)) {
-				continue;
-			}
-
-			// Add the federated user to the results
-			results.unshift({
-				username: user.username,
-				name: user.name,
-				bio: user.bio,
-				nickname: user.nickname,
-				emails: user.emails,
-				federation: user.federation,
-				isRemote: true,
-			});
-		}
-	}
 
 	return {
 		total,
