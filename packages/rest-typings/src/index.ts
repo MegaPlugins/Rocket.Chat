@@ -28,7 +28,6 @@ import type { InstancesEndpoints } from './v1/instances';
 import type { IntegrationsEndpoints } from './v1/integrations';
 import type { InvitesEndpoints } from './v1/invites';
 import type { LDAPEndpoints } from './v1/ldap';
-import type { LicensesEndpoints } from './v1/licenses';
 import type { MailerEndpoints } from './v1/mailer';
 import type { MeEndpoints } from './v1/me';
 import type { MiscEndpoints } from './v1/misc';
@@ -77,7 +76,6 @@ export interface Endpoints
 		AppsEndpoints,
 		OmnichannelEndpoints,
 		StatisticsEndpoints,
-		LicensesEndpoints,
 		MiscEndpoints,
 		PermissionsEndpoints,
 		PresenceEndpoints,
@@ -232,7 +230,6 @@ export * from './v1/invites';
 export * from './v1/dm';
 export * from './v1/dm/DmHistoryProps';
 export * from './v1/integrations';
-export * from './v1/licenses';
 export * from './v1/omnichannel';
 export * from './v1/oauthapps';
 export * from './v1/oauthapps/UpdateOAuthAppParamsPOST';
