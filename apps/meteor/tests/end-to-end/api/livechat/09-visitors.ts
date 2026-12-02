@@ -503,7 +503,7 @@ describe('LIVECHAT - visitors', () => {
 				.send({ message: { rid: room._id, msg: 'test' } });
 
 			await request.delete(api(`livechat/visitor/${visitor.token}`)).set(credentials).expect(200);
-		});;
+		});
 
 		it("should return a 'error-removing-visitor' error when removeGuest's result is false", async () => {
 			await request
