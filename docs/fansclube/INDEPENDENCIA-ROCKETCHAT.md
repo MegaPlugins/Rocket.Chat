@@ -141,3 +141,83 @@ As alterações foram publicadas no GitHub, mas não houve execução de TypeScr
 - [ ] Desenhar catálogo/distribuição própria de Apps somente após decidir se Apps Engine será reconstruído e validar licenças dos apps.
 - [ ] Revisar todos os endpoints e domínios de saída Rocket.Chat Cloud, incluindo OAuth, estatísticas, billing, telemetria e caminhos de downgrade; verificar chamadas residuais em clientes, jobs e módulos não carregados.
 - [ ] Executar build CI, testes de regressão e auditoria de rede antes de qualquer deploy.
+
+
+---
+
+## Registro de execução V56 — 02/12/2026
+
+**HEAD da branch:** `d05dda54b95c412a86913b276fbef48e347ca030`  
+**Comparação com base da frente:** 85 commits à frente, 0 atrás.  
+**Build/CI:** ainda não executado. Não houve deploy.
+
+### 1. Remoção estrutural concluída no repositório
+
+Foram removidas da árvore atual:
+- raiz `ee/` e todos os seus pacotes/aplicações;
+- `apps/meteor/ee/` e todos os módulos Enterprise;
+- `apps/meteor/app/cloud/`;
+- `apps/meteor/app/version-check/`;
+- `packages/server-cloud-communication/`;
+- telas de assinatura, Marketplace Rocket.Chat, painel de engajamento, painel de federação e gerenciamento de dispositivos;
+- contratos/proxies internos usados exclusivamente por serviços Enterprise: licença, fila de jobs Enterprise, transcript Enterprise, device management e interfaces Enterprise de Omnichannel/federação.
+
+A pasta `apps/meteor/app/license/client` permanece apenas como shim de compatibilidade para imports antigos, delegando a consulta ao serviço de capacidades FansClube. Não importa nem chama `@rocket.chat/license`.
+
+### 2. Dependências e build graph
+
+- Removidas as dependências `@rocket.chat/license`, `@rocket.chat/network-broker`, `@rocket.chat/omnichannel-services`, `@rocket.chat/pdf-worker`, `@rocket.chat/presence`, `@rocket.chat/ui-theming` e `@rocket.chat/server-cloud-communication` do workspace Meteor.
+- Removidos os workspaces `ee/apps/*`, `ee/packages/*` e `apps/meteor/ee/server/services`.
+- Removidos os respectivos blocos do `yarn.lock`; auditoria textual na V56 não encontrou referências a esses pacotes nem locators `workspace:ee/`.
+- Removido script raiz `build:services`, tarefa Turbo do DDP streamer e modo de desenvolvimento `ms` do workspace Meteor.
+- O build Docker FansClube deixou de reutilizar o artefato histórico por padrão: agora sempre compila a branch atual, executa `yarn build`, `yarn turbo run typecheck` e `yarn build:ci` antes de publicar a imagem imutável no GHCR.
+- A workflow de CI foi reduzida para a distribuição Community: jobs Enterprise, imagens de microserviços EE, injeção de licença, publicação em endpoints de release Rocket.Chat e notificações upstream foram removidos.
+- `docker-compose-ci.yml` agora sobe somente o monólito FansClube e Traefik; não contém NATS, licença ou containers Enterprise.
+
+### 3. Serviço próprio de capacidades
+
+Novos arquivos:
+- `packages/core-services/src/types/IFansClubeCapabilities.ts`
+- `apps/meteor/server/services/capabilities/service.ts`
+- `apps/meteor/app/fansclube-capabilities/server/index.ts`
+- `apps/meteor/app/fansclube-capabilities/client/index.ts`
+
+O serviço é registrado pelo broker e exposto por DDP:
+- `fansclube:getCapabilities`
+- `fansclube:hasCapability`
+
+Capacidades base do produto: chat, mensagens privadas, grupos, canais, threads, uploads, E2EE, presença, vídeo, emoji customizado, reações e busca. Capacidades opcionais são controladas pelo allowlist de ambiente `FANSCLUBE_CAPABILITIES`; nesta versão, somente `push-notifications` pode ser habilitada por esse mecanismo. Não existe validação externa, assinatura Enterprise ou limite de usuários/assentos.
+
+As antigas rotas de consulta de módulos/licença foram substituídas pelo DDP FansClube. Hooks de compatibilidade retornam estado Community/local e não consultam endpoints de licença.
+
+### 4. Serviço próprio de presença
+
+Novo arquivo: `apps/meteor/server/services/presence/service.ts`.
+
+O serviço implementa o contrato `IPresence` usando as coleções locais `UsersSessions` e `Users`, atualiza status online/away/busy/offline e publica o evento interno `presence.status`. Não possui teto de conexões/licença. O serviço é registrado no monólito e substitui o pacote Enterprise `@rocket.chat/presence`.
+
+**Limitações ainda não homologadas:** a contagem atual de conexões é local ao processo; não há coordenação multi-instância, recuperação distribuída ou teste de carga. A arquitetura microservices foi retirada do fluxo suportado. A presença própria ainda precisa passar por TypeScript, build e testes funcionais com múltiplos dispositivos e reconexão.
+
+### 5. Autorização e settings
+
+- O serviço de autorização Community permanece registrado e não consulta mais o serviço de licença.
+- O listener de permissões de convidado que dependia do evento de licença foi removido.
+- `SettingsRegistry` ignora settings marcadas como Enterprise, impedindo que configurações Enterprise residuais sejam registradas na distribuição.
+- O serviço de presença e o serviço de capacidades são registrados diretamente no monólito.
+
+### 6. Recursos Community preservados
+
+O bootstrap continua registrando os serviços Community de chat, Apps Engine, mensagens, salas, uploads, push nativo, vídeo, integrações e Livechat/Omnichannel Community. O código de Apps Engine permanece como runtime Community; a interface Marketplace Rocket.Chat foi removida. O catálogo/instalador FansClube ainda será reconstruído em frente própria.
+
+Omnichannel Enterprise, Device Management, federação e serviços de microserviços Enterprise não fazem parte desta distribuição. Livechat/Omnichannel Community ainda está carregado; isso não deve ser confundido com a implementação Enterprise removida.
+
+### 7. Validação e próximo passo
+
+- Auditoria Git confirmou 0 arquivos nas raízes `ee/` e `apps/meteor/ee/`, 0 diretórios Cloud/version-check removidos e 0 dependências/locators Enterprise listados acima no `yarn.lock`.
+- A branch está 85 commits à frente da base `6fa25a3`, sem divergência para trás.
+- Não há execução de workflow associada ao último commit; o build ainda não foi disparado.
+- Nenhuma imagem Docker foi publicada nesta rodada; nenhuma produção foi alterada.
+
+**Próxima ação operacional:** executar manualmente a workflow **FansClube - Build Docker Image**, na branch `fansclube-historical-import-7.0.4`. A workflow não tem mais inputs; ela sempre compila o HEAD atual, executa typecheck e build Meteor, e somente depois publica a imagem imutável GHCR. Não reutilizar artefatos históricos. Após o build, revisar o artefato `fansclube-lockfile-diff`, corrigir qualquer incompatibilidade indicada e executar testes funcionais antes de deploy.
+
+Ainda permanecem definições de tipo históricas relacionadas a licença/Cloud em alguns pacotes de tipos, sem runtime ativo. Elas devem ser removidas somente após a auditoria de imports/transitivos e sem quebrar contratos de terceiros.
