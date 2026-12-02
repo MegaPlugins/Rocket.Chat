@@ -25,7 +25,6 @@ import UsersPageHeaderContent from './UsersPageHeaderContent';
 import UsersTable from './UsersTable';
 import useFilteredUsers from './hooks/useFilteredUsers';
 import usePendingUsersCount from './hooks/usePendingUsersCount';
-import { useSeatsCap } from './useSeatsCap';
 
 export type UsersFilters = {
 	text: string;
