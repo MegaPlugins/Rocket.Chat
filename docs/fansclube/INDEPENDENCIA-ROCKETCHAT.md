@@ -245,7 +245,7 @@ O assistente de primeiro acesso foi reduzido para duas etapas locais: criação 
 
 ### 3. Presença e capacidades
 
-- O contrato `IPresence` continua com nove operações; `FansClubePresenceService` implementa as nove.
+- O contrato `IPresence` continua com dez operações; `FansClubePresenceService` implementa as nove.
 - A contagem local passou de `Set` para `Map<connectionId, nodeId>`. Ao remover conexões perdidas de uma instância, o serviço também remove essas conexões do contador local e atualiza a presença dos usuários afetados.
 - A presença permanece single-process. Não há coordenação distribuída/multi-instância, nem teste funcional ou de carga nesta rodada.
 - A interface `IFansClubeCapabilities` e os métodos assíncronos `getCapabilities` e `hasCapability` permanecem alinhados no código. Typecheck ainda pendente.
@@ -288,3 +288,66 @@ O assistente de primeiro acesso foi reduzido para duas etapas locais: criação 
 - Não foi feita auditoria integral de todos os arquivos históricos Marketplace/Cloud nem auditoria dinâmica de rede. Esses itens continuam pendentes antes de declarar limpeza total.
 
 **Próxima ação:** executar manualmente o workflow **FansClube - Build Docker Image**, branch `fansclube-historical-import-7.0.4`. O workflow não tem inputs. A instalação é imutável e o pipeline executa typecheck e build Meteor antes de publicar a imagem. Após o resultado, inspecionar o artefato `fansclube-lockfile-diff` e os logs de typecheck/build. Não fazer deploy automaticamente; primeiro executar testes funcionais de presença, setup local, Apps Engine e chat. Nenhuma alteração de produção está autorizada por este registro.
+
+
+---
+
+## Registro de execução V58 — 02/12/2026
+
+**HEAD de código anterior:** `5a2b0f5166356959dba82622a7d5470bfbd35370`.  
+**HEAD após limpeza de cliente:** `37a03ca5b4ca774bb74cab9de75da1d375d0c91a`.  
+**Build:** não executado; esta rodada prepara o código para compilação posterior.
+
+### 1. Remoção efetiva do Marketplace Rocket.Chat no cliente
+
+- Removidos 172 caminhos da árvore de `apps/meteor/client/views/marketplace/` e o componente antigo `NavbarMarketplaceAction.tsx`.
+- Atualizado `apps/meteor/client/navbar/Navbar.tsx` para retirar a importação e o item Marketplace legado.
+- O item já havia sido retirado da navegação NavBarV2 na rodada anterior.
+- A rota Marketplace não é registrada por `client/startup/routes.tsx` nem pelas rotas administrativas atuais.
+- O runtime Community do Apps Engine permanece registrado em `apps/meteor/server/services/startup.ts`; não foi removido nem substituído nesta rodada. O catálogo/instalador próprio FansClube continua sendo trabalho futuro, sem dependência do menu Rocket.Chat removido.
+
+### 2. Remoção da interface de anúncios Cloud
+
+- Removidos `apps/meteor/client/views/cloud/CloudAnnouncementHandler.tsx` e `CloudAnnouncementsRegion.tsx`.
+- O registro de Core Apps já contém somente Banner local, Video Conference e Mention. A remoção não altera o módulo local de banners.
+
+### 3. Verificações estáticas repetidas no HEAD
+
+- Árvore Git: zero arquivos sob `ee/` e `apps/meteor/ee/`.
+- Árvore Git: zero arquivos sob `apps/meteor/client/views/marketplace/` e `apps/meteor/client/views/cloud/`.
+- `apps/meteor/package.json`: sem dependências `@rocket.chat/license`, `@rocket.chat/presence`, `@rocket.chat/network-broker`, `@rocket.chat/omnichannel-services`, `@rocket.chat/pdf-worker`, `@rocket.chat/ui-theming` ou `@rocket.chat/server-cloud-communication`.
+- `yarn.lock`: sem os locators dos pacotes Enterprise removidos e sem `workspace:ee/`.
+- `turbo.json`: sem tarefa DDP streamer removida.
+- `docker-compose-ci.yml`: serviços de CI restritos ao monólito e Traefik; sem NATS/containers EE.
+- Workflows `ci.yml`, `ci-test-unit.yml`, `ci-test-e2e.yml` e `fansclube-build-docker.yml`: sem jobs/comandos Enterprise, montagem de `ee/` ou serviços de microserviços removidos.
+- Workflow Docker continua com instalação Yarn imutável, build de workspaces, typecheck e compilação Meteor.
+
+### 4. Contratos dos serviços próprios
+
+- `IPresence` contém **dez** operações. `FansClubePresenceService` implementa os dez métodos: `newConnection`, `removeConnection`, `removeLostConnections`, `setStatus`, `setConnectionStatus`, `updateUserPresence`, `toggleBroadcast`, `getConnectionCount`, `getPeakConnections` e `resetPeakConnections`.
+- Os métodos de persistência usados pelo serviço foram conferidos contra os contratos Community de `IUsersSessionsModel` e `IUsersModel`.
+- `IFansClubeCapabilities` declara `getCapabilities(): Promise<string[]>` e `hasCapability(capability): Promise<boolean>`; a implementação e os métodos DDP mantêm os mesmos retornos assíncronos.
+- Presença continua single-process. Contagem multi-instância, reconexão concorrente, múltiplos dispositivos e carga não foram testados.
+- Não foi executado typecheck; a compatibilidade acima é revisão estática de assinaturas, não resultado do compilador.
+
+### 5. Commits da retomada e limpeza final
+
+| Commit | Alteração |
+|---|---|
+| `713e71d8e810c621c2949cfbfa2d0e0c158c3304` | Remove rotas Cloud/federação residuais e imports inválidos; bridge Cloud sem token; corrige export |
+| `88e65b083a062b7f4dbbecd3df2150001f8621b0` | Corrige contador de conexões perdidas e instala dependências com lockfile imutável |
+| `60fe27d3916cc69ab02bf42deed1f707bfd65dc3` | Remove telemetria Catchpoint dos workflows |
+| `7628ca5c11d8d8045225cb81e139dd2b38ad2644` | Setup Wizard exclusivamente local |
+| `e310e62b5feeed56bc1d6553b27472ceec0ee81b` | Remove import Enterprise quebrado e menu Marketplace NavBarV2 |
+| `ea4bf857436370c0357997786a40a0ee5ddf936c` | Desativa bridge de chaves de federação do Apps Engine e slash command legado |
+| `5a2b0f5166356959dba82622a7d5470bfbd35370` | Registra V57 e revisão estática |
+| `cc8da6036f37124b1b9c681848edfd57147f40de` | Remove 172 caminhos da UI Marketplace e o item da navegação legada |
+| `37a03ca5b4ca774bb74cab9de75da1d375d0c91a` | Remove componentes de anúncios Cloud não utilizados |
+
+### 6. Estado de validação e próximo gate
+
+- Código e documentação publicados na branch oficial.
+- Não foi executado typecheck, teste unitário, E2E, build Docker, publicação de imagem, deploy ou restart.
+- O último build Docker bem-sucedido continua sendo o Workflow #9, SHA `2108c350257fb775b64914b36450b4e3d0581ab6`.
+- A auditoria de dependências e remoções estáticas desta frente foi concluída para os diretórios Enterprise, dependências de workspace e UI Cloud/Marketplace identificados acima. Isso não equivale a auditoria integral de todas as strings/saídas de rede em runtime.
+- O próximo passo é disparar manualmente **FansClube - Build Docker Image** na branch `fansclube-historical-import-7.0.4`, sem inputs. Corrigir erros reais apresentados por instalação, typecheck ou compilação. Não fazer deploy automático.
