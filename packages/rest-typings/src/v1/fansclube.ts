@@ -60,7 +60,7 @@ export type LegacyCommunityEndpoints = {
 		POST: (params: { name: string; scope?: string; description?: string }) => { role: any };
 	};
 	'/v1/roles.update': {
-		POST: (params: { roleId: string; data: Record<string, unknown> }) => { role: any };
+		POST: (params: Record<string, unknown>) => { role: any };
 	};
 	'/v1/livechat/units': {
 		GET: (params?: Record<string, unknown>) => { units: any[]; total: number };
