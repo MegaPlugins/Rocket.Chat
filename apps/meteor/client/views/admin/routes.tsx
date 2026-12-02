@@ -72,10 +72,6 @@ declare module '@rocket.chat/ui-contexts' {
 			pathname: '/admin/reports';
 			pattern: '/admin/reports';
 		};
-		'federation-dashboard': {
-			pathname: '/admin/federation';
-			pattern: '/admin/federation';
-		};
 		'admin-permissions': {
 			pathname: `/admin/permissions${`/${string}` | ''}${`/${string}` | ''}`;
 			pattern: '/admin/permissions/:context?/:_id?';
@@ -88,21 +84,9 @@ declare module '@rocket.chat/ui-contexts' {
 			pathname: `/admin/settings${`/${string}` | ''}`;
 			pattern: '/admin/settings/:group?';
 		};
-		'device-management': {
-			pathname: `/admin/device-management${`/${string}` | ''}${`/${string}` | ''}`;
-			pattern: '/admin/device-management/:context?/:id?';
-		};
-		'engagement-dashboard': {
-			pathname: `/admin/engagement${`/${string}` | ''}`;
-			pattern: '/admin/engagement/:tab?';
-		};
 		'moderation-console': {
 			pathname: `/admin/moderation${`/${string}` | ''}${`/${string}` | ''}${`/${string}` | ''}`;
 			pattern: '/admin/moderation/:tab?/:context?/:id?';
-		};
-		'subscription': {
-			pathname: `/admin/subscription`;
-			pattern: '/admin/subscription';
 		};
 		'admin-feature-preview': {
 			pathname: '/admin/feature-preview';
@@ -202,11 +186,6 @@ registerAdminRoute('/reports', {
 	component: lazy(() => import('./viewLogs/ViewLogsRoute')),
 });
 
-registerAdminRoute('/federation', {
-	name: 'federation-dashboard',
-	component: lazy(() => import('./federationDashboard/FederationDashboardRoute')),
-});
-
 registerAdminRoute('/permissions/:context?/:_id?', {
 	name: 'admin-permissions',
 	component: lazy(() => import('./permissions/PermissionsRouter')),
@@ -225,21 +204,6 @@ registerAdminRoute('/settings/:group?', {
 registerAdminRoute('/moderation/:tab?/:context?/:id?', {
 	name: 'moderation-console',
 	component: lazy(() => import('./moderation/ModerationConsoleRoute')),
-});
-
-registerAdminRoute('/engagement/:tab?', {
-	name: 'engagement-dashboard',
-	component: lazy(() => import('./engagementDashboard/EngagementDashboardRoute')),
-});
-
-registerAdminRoute('/device-management/:context?/:id?', {
-	name: 'device-management',
-	component: lazy(() => import('./deviceManagement/DeviceManagementAdminRoute')),
-});
-
-registerAdminRoute('/subscription', {
-	name: 'subscription',
-	component: lazy(() => import('./subscription/SubscriptionRoute')),
 });
 
 registerAdminRoute('/feature-preview', {
