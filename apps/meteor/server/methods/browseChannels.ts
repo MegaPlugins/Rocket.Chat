@@ -226,7 +226,7 @@ const findUsers = async ({
 			[],
 			options,
 			searchFields,
-			getFederationDomain(),
+			'',
 		);
 		const [results, total] = await Promise.all([cursor.toArray(), totalCount]);
 		return {
