@@ -5,6 +5,6 @@ import type { IServiceClass } from './ServiceClass';
  * This contract is independent of Rocket.Chat licensing and user-seat counts.
  */
 export interface IFansClubeCapabilities extends IServiceClass {
-	getCapabilities(): string[];
-	hasCapability(capability: string): boolean;
+	getCapabilities(): Promise<string[]>;
+	hasCapability(capability: string): Promise<boolean>;
 }
