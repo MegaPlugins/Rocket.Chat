@@ -8,7 +8,6 @@ import { AppsContext } from '../../contexts/AppsContext';
 import type { AsyncState } from '../../lib/asyncState';
 import { AsyncStatePhase } from '../../lib/asyncState';
 import type { App } from '../../apps/@types/App';
-import { storeQueryFunction } from './storeQueryFunction';
 
 const getAppState = (
 	loading: boolean,
