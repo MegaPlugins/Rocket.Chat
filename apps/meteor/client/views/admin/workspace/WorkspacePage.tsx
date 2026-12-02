@@ -5,11 +5,9 @@ import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Page, PageHeader, PageScrollableContentWithShadow } from '../../../components/Page';
-import { useIsEnterprise } from '../../../hooks/useIsEnterprise';
 import DeploymentCard from './DeploymentCard/DeploymentCard';
 import MessagesRoomsCard from './MessagesRoomsCard/MessagesRoomsCard';
 import UsersUploadsCard from './UsersUploadsCard/UsersUploadsCard';
-import VersionCard from './VersionCard/VersionCard';
 
 type WorkspaceStatusPageProps = {
 	canViewStatistics: boolean;
@@ -32,9 +30,7 @@ const WorkspacePage = ({
 }: WorkspaceStatusPageProps) => {
 	const { t } = useTranslation();
 
-	const { data } = useIsEnterprise();
-
-	const warningMultipleInstances = !data?.isEnterprise && !statistics?.msEnabled && statistics?.instanceCount > 1;
+	const warningMultipleInstances = !statistics?.msEnabled && statistics?.instanceCount > 1;
 	const alertOplogForMultipleInstances = warningMultipleInstances && !statistics.oplogEnabled;
 
 	return (
@@ -78,9 +74,6 @@ const WorkspacePage = ({
 							</Box>
 						</Callout>
 					)}
-					<Box mbe={16}>
-						<VersionCard serverInfo={serverInfo} />
-					</Box>
 					<CardGrid breakpoints={{ lg: 4, xs: 4, p: 8 }}>
 						<DeploymentCard serverInfo={serverInfo} statistics={statistics} instances={instances} />
 						<UsersUploadsCard statistics={statistics} />
