@@ -8,7 +8,6 @@ import { AppsEngineService } from './apps-engine/service';
 import { Authorization } from './authorization/service';
 import { BannerService } from './banner/service';
 import { CalendarService } from './calendar/service';
-import { DeviceManagementService } from './device-management/service';
 import { FansClubeCapabilitiesService } from './capabilities/service';
 import { FansClubePresenceService } from './presence/service';
 import { MediaService } from './image/service';
@@ -56,7 +55,6 @@ export const registerServices = async (): Promise<void> => {
 	api.registerService(new TeamService());
 	api.registerService(new UiKitCoreAppService());
 	api.registerService(new PushService());
-	api.registerService(new DeviceManagementService());
 	api.registerService(new VideoConfService());
 	api.registerService(new UploadService());
 	api.registerService(new MessageService());
