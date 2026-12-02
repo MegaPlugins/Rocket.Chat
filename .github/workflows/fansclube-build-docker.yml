@@ -56,6 +56,8 @@ jobs:
           retention-days: 7
       - name: Build workspace packages
         run: yarn build
+      - name: TypeScript validation
+        run: yarn turbo run typecheck
       - name: Compile FansClube
         env:
           NODE_OPTIONS: --max-old-space-size=6144
