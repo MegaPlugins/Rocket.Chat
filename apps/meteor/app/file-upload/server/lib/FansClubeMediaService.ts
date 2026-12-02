@@ -37,14 +37,14 @@ async function validate(record: Pick<MediaUploadRecord, 'roomId' | 'userId' | 'n
 
 export class FansClubeMediaService {
 	static async eligibility(userId: string, roomId: string): Promise<{ eligible: boolean }> {
-		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') return { eligible: false };
-		try {
-			await authorize(userId, roomId, true);
-			await FansClubeStorageManagement.fromMountedSecrets().resolveRoomStorage(roomId);
-			return { eligible: true };
-		} catch {
-			return { eligible: false };
-		}
+		await authorize(userId, roomId, true);
+		const manager = FansClubeStorageManagement.fromMountedSecrets();
+		// Native upload is allowed only when this room has no explicit external-storage binding.
+		// A configured room must never silently fall back when the pilot is disabled or misconfigured.
+		if (!(await manager.hasRoomStorageBinding(roomId))) return { eligible: false };
+		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') throw new Error('External media pilot disabled for configured room');
+		await manager.resolveRoomStorage(roomId);
+		return { eligible: true };
 	}
 	static async begin(userId: string, roomId: string, name: string, type: string, bytes: number) {
 		// Fail closed until byte-level moderation and native upload hooks are homologated.

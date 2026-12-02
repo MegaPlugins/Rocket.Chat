@@ -40,6 +40,10 @@ export class FansClubeStorageManagement {
 		}
 	}
 
+	async hasRoomStorageBinding(roomId: string): Promise<boolean> {
+		return Boolean(await bindings().findOne({ _id: roomId }));
+	}
+
 	async resolveRoomStorage(roomId: string) {
 		const ownerId = await this.resolveRoomOwner(roomId);
 		const binding = await bindings().findOne({ _id: roomId });
