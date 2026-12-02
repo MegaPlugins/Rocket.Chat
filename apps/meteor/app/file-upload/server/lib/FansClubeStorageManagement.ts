@@ -42,7 +42,8 @@ export class FansClubeStorageManagement {
 
 	private async authorizeRoomManagement(userId: string, botId: number, roomId: string) {
 		const ownerId = await this.repository.resolveOwnerForAuthenticatedUser(botId, userId);
-		if (await this.resolveRoomOwner(roomId) !== ownerId) throw new Error('Room management denied');
+		if (botId > 0 && roomId === 'bot_' + botId) return ownerId;
+		if (await this.repository.resolveManagedRoomOwner(roomId) !== ownerId) throw new Error('Room management denied');
 		return ownerId;
 	}
 
