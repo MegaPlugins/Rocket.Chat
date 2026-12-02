@@ -9,11 +9,11 @@ import type { IAuthorizationVoip } from './types/IAuthorizationVoip';
 import type { IBannerService } from './types/IBannerService';
 import type { ICalendarService } from './types/ICalendarService';
 import type { IDeviceManagementService } from './types/IDeviceManagementService';
+import type { IFansClubeCapabilities } from './types/IFansClubeCapabilities';
 import type { IEnterpriseSettings } from './types/IEnterpriseSettings';
 import type { IFederationService, IFederationServiceEE } from './types/IFederationService';
 import type { IImportService } from './types/IImportService';
 import type { ILDAPService } from './types/ILDAPService';
-import type { ILicense } from './types/ILicense';
 import type { IMediaService, ResizeResult } from './types/IMediaService';
 import type { IMessageReadsService } from './types/IMessageReadsService';
 import type { IMessageService } from './types/IMessageService';
@@ -94,7 +94,7 @@ export {
 	IDeviceManagementService,
 	IEnterpriseSettings,
 	ILDAPService,
-	ILicense,
+	IFansClubeCapabilities,
 	IListRoomsFilter,
 	ILoginResult,
 	IMediaService,
@@ -156,10 +156,10 @@ export const dbWatchersDisabled =
 
 // TODO think in a way to not have to pass the service name to proxify here as well
 export const Authorization = proxifyWithWait<IAuthorization>('authorization');
+export const FansClubeCapabilities = proxifyWithWait<IFansClubeCapabilities>('fansclube-capabilities');
 export const Apps = proxifyWithWait<IAppsEngineService>('apps-engine');
 export const Presence = proxifyWithWait<IPresence>('presence');
 export const Account = proxifyWithWait<IAccount>('accounts');
-export const License = proxifyWithWait<ILicense>('license');
 export const MeteorService = proxifyWithWait<IMeteor>('meteor');
 export const Banner = proxifyWithWait<IBannerService>('banner');
 export const UiKitCoreApp = proxifyWithWait<IUiKitCoreAppService>('uikit-core-app');
