@@ -56,9 +56,6 @@ export { IBroker, IBrokerNode, BaseMetricOptions, IServiceMetrics } from './type
 export { IServiceContext, ServiceClass, IServiceClass, ServiceClassInternal } from './types/ServiceClass';
 
 export {
-	IFederationService,
-	FederationConfigurationStatus,
-} from './types/IFederationService';
 
 export {
 	ConversationData,
@@ -167,7 +164,6 @@ export const Message = proxifyWithWait<IMessageService>('message');
 export const Translation = proxifyWithWait<ITranslationService>('translation');
 export const Settings = proxifyWithWait<ISettingsService>('settings');
 export const OmnichannelIntegration = proxifyWithWait<IOmnichannelIntegrationService>('omnichannel-integration');
-export const Federation = proxifyWithWait<IFederationService>('federation');
 export const Omnichannel = proxifyWithWait<IOmnichannelService>('omnichannel');
 export const Import = proxifyWithWait<IImportService>('import');
 export const OmnichannelAnalytics = proxifyWithWait<IOmnichannelAnalyticsService>('omnichannel-analytics');
