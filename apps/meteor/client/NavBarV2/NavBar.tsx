@@ -1,6 +1,6 @@
 import { useToolbar } from '@react-aria/toolbar';
 import { NavBar as NavBarComponent, NavBarSection, NavBarGroup, NavBarDivider } from '@rocket.chat/fuselage';
-import { usePermission, useTranslation, useUser } from '@rocket.chat/ui-contexts';
+import { useTranslation, useUser } from '@rocket.chat/ui-contexts';
 import { useVoipState } from '@rocket.chat/ui-voip';
 import React, { useRef } from 'react';
 
@@ -15,7 +15,7 @@ import {
 	NavBarItemOmnichannelQueue,
 	NavBarItemOmnichannelCallToggle,
 } from './NavBarOmnichannelToolbar';
-import { NavBarItemMarketPlaceMenu, NavBarItemAuditMenu, NavBarItemDirectoryPage, NavBarItemHomePage } from './NavBarPagesToolbar';
+import { NavBarItemAuditMenu, NavBarItemDirectoryPage, NavBarItemHomePage } from './NavBarPagesToolbar';
 import { NavBarItemLoginPage, NavBarItemAdministrationMenu, UserMenu } from './NavBarSettingsToolbar';
 import { NavBarItemVoipDialer } from './NavBarVoipToolbar';
 
@@ -26,9 +26,6 @@ const NavBar = () => {
 	const hasAuditLicense = useHasLicenseModule('auditing') === true;
 
 	const showOmnichannel = useOmnichannelEnabled();
-	const hasManageAppsPermission = usePermission('manage-apps');
-	const hasAccessMarketplacePermission = usePermission('access-marketplace');
-	const showMarketplace = hasAccessMarketplacePermission || hasManageAppsPermission;
 
 	const showOmnichannelQueueLink = useOmnichannelShowQueueLink();
 	const isCallEnabled = useIsCallEnabled();
@@ -50,7 +47,6 @@ const NavBar = () => {
 				<NavBarGroup role='toolbar' ref={pagesToolbarRef} {...pagesToolbarProps}>
 					<NavBarItemHomePage title={t('Home')} />
 					<NavBarItemDirectoryPage title={t('Directory')} />
-					{showMarketplace && <NavBarItemMarketPlaceMenu />}
 					{hasAuditLicense && <NavBarItemAuditMenu />}
 				</NavBarGroup>
 				{showOmnichannel && (

@@ -10,7 +10,6 @@ import { useTranslation } from 'react-i18next';
 import { UiKitTriggerTimeoutError } from '../../app/ui-message/client/UiKitTriggerTimeoutError';
 import type { MessageActionConfig, MessageActionContext } from '../../app/ui-utils/client/lib/MessageAction';
 import type { MessageBoxAction } from '../../app/ui-utils/client/lib/messageBox';
-import { Utilities } from '../../ee/lib/misc/Utilities';
 import { useUiKitActionManager } from '../uikit/hooks/useUiKitActionManager';
 import { useApplyButtonFilters, useApplyButtonAuthFilter } from './useApplyButtonFilters';
 import { useFilterActionsByContext } from './useFilterActions';
@@ -79,7 +78,7 @@ export const useMessageboxAppsActionButtons = () => {
 				.map((action) => {
 					const item: Omit<MessageBoxAction, 'icon'> = {
 						id: getIdForActionButton(action),
-						label: Utilities.getI18nKeyForApp(action.labelI18n, action.appId),
+						label: t(action.labelI18n, { ns: `app-${action.appId}` }),
 						action: (params) => {
 							void actionManager
 								.emitInteraction(action.appId, {
@@ -181,7 +180,7 @@ export const useMessageActionAppsActionButtons = (context?: MessageActionContext
 					const item: MessageActionConfig = {
 						icon: undefined as any,
 						id: getIdForActionButton(action),
-						label: Utilities.getI18nKeyForApp(action.labelI18n, action.appId),
+						label: t(action.labelI18n, { ns: `app-${action.appId}` }),
 						order: 7,
 						type: 'apps',
 						variant: action.variant,
