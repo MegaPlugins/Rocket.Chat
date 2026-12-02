@@ -21,7 +21,7 @@ export type ClientFactory = (options: {
 	signatureVersion: 'v4'; s3ForcePathStyle: boolean;
 }) => ObjectStorageClient;
 const validId = /^[a-zA-Z0-9_-]{1,128}$/;
-const validMime = /^[a-z0-9!#const validMime = /^(image\/(jpeg|png|gif|webp)|video\/mp4)$/;^_.+-]+\/[a-z0-9!#const validMime = /^(image\/(jpeg|png|gif|webp)|video\/mp4)$/;^_.+-]+$/i;
+const validMime = /^[a-z0-9!#const validMime = /^[a-z0-9!#const validMime = /^(image\/(jpeg|png|gif|webp)|video\/mp4)$/;^_.+-]+\/[a-z0-9!#const validMime = /^(image\/(jpeg|png|gif|webp)|video\/mp4)$/;^_.+-]+$/i;^_.+-]+\/[a-z0-9!#const validMime = /^[a-z0-9!#const validMime = /^(image\/(jpeg|png|gif|webp)|video\/mp4)$/;^_.+-]+\/[a-z0-9!#const validMime = /^(image\/(jpeg|png|gif|webp)|video\/mp4)$/;^_.+-]+$/i;^_.+-]+$/i;
 const bucketPattern = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 const maxBytes = 100 * 1024 * 1024;
 export class FansClubeObjectStorage {
