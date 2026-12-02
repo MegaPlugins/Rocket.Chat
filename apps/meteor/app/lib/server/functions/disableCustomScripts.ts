@@ -1,14 +1,5 @@
-import { License } from '@rocket.chat/license';
-
-export const disableCustomScripts = () => {
-	const license = License.getLicense();
-
-	if (!license) {
-		return false;
-	}
-
-	const isCustomScriptDisabled = process.env.DISABLE_CUSTOM_SCRIPTS === 'true';
-	const isTrialLicense = license?.information.trial;
-
-	return isCustomScriptDisabled && isTrialLicense;
-};
+/**
+ * Community/FansClube has no trial-license policy. Preserve the explicit
+ * operator-controlled safety switch without consulting a Rocket.Chat license.
+ */
+export const disableCustomScripts = (): boolean => process.env.DISABLE_CUSTOM_SCRIPTS === 'true';
