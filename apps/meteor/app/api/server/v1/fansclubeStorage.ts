@@ -149,14 +149,16 @@ API.v1.addRoute(
 			const uploadId = mediaId(body.uploadId);
 			const caption = body.caption ?? '';
 			if (typeof caption !== 'string' || caption.length > 10000) return invalid();
+			const width = body.width;
+			const height = body.height;
+			if ((width !== undefined && (typeof width !== 'number' || !Number.isSafeInteger(width) || width <= 0)) ||
+				(height !== undefined && (typeof height !== 'number' || !Number.isSafeInteger(height) || height <= 0))) return invalid();
 			const metadata = {
-				tmid: body.tmid === undefined ? undefined : mediaId(body.tmid),
-				description: body.description === undefined ? undefined : string(body.description, 1000),
-				width: body.width === undefined ? undefined : body.width,
-				height: body.height === undefined ? undefined : body.height,
+				...(body.tmid === undefined ? {} : { tmid: mediaId(body.tmid) }),
+				...(body.description === undefined ? {} : { description: string(body.description, 1000) }),
+				...(typeof width === 'number' ? { width } : {}),
+				...(typeof height === 'number' ? { height } : {}),
 			};
-			if ((metadata.width !== undefined && (!Number.isSafeInteger(metadata.width) || (metadata.width as number) <= 0)) ||
-				(metadata.height !== undefined && (!Number.isSafeInteger(metadata.height) || (metadata.height as number) <= 0))) return invalid();
 			return API.v1.success(await safe(() => FansClubeMediaService.confirm(this.userId, roomId, uploadId, caption, metadata)));
 		},
 	},
