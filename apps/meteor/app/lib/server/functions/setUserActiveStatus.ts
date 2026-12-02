@@ -1,6 +1,6 @@
 
 import type { IUser, IUserEmail } from '@rocket.chat/core-typings';
-import { isUserFederated, isDirectMessageRoom } from '@rocket.chat/core-typings';
+import { isDirectMessageRoom } from '@rocket.chat/core-typings';
 import { Rooms, Users, Subscriptions } from '@rocket.chat/models';
 import { Accounts } from 'meteor/accounts-base';
 import { check } from 'meteor/check';
@@ -58,12 +58,6 @@ export async function setUserActiveStatus(userId: string, active: boolean, confi
 
 	if (!user) {
 		return false;
-	}
-
-	if (isUserFederated(user)) {
-		throw new Meteor.Error('error-user-is-federated', 'Cannot change federated users status', {
-			method: 'setUserActiveStatus',
-		});
 	}
 
 
