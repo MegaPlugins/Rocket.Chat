@@ -105,8 +105,12 @@ export class FansClubeObjectStorage {
 		await this.client.deleteObject({ Bucket: this.bucket, Key: this.stagingKey(roomId, uploadId) }).promise();
 	}
 
-	async createDownloadUrl(roomId: string, objectId: string): Promise<string> {
-		return this.client.getSignedUrlPromise('getObject', { Bucket: this.bucket, Key: this.key(roomId, objectId), Expires: 300 });
+	async createDownloadUrl(roomId: string, objectId: string, filename = 'file', forceDownload = false): Promise<string> {
+		const safeName = filename.replace(/[\\"\r\n]/g, '_').slice(0, 200) || 'file';
+		return this.client.getSignedUrlPromise('getObject', {
+			Bucket: this.bucket, Key: this.key(roomId, objectId), Expires: 300,
+			ResponseContentDisposition: `${forceDownload ? 'attachment' : 'inline'}; filename=\"${safeName}\"`,
+		});
 	}
 	async deleteObject(roomId: string, objectId: string): Promise<void> {
 		await this.client.deleteObject({ Bucket: this.bucket, Key: this.key(roomId, objectId) }).promise();
