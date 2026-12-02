@@ -1,5 +1,4 @@
 import type { ILivechatAgent, ILivechatDepartment, ILivechatTrigger, ILivechatVisitor, IOmnichannelRoom } from '@rocket.chat/core-typings';
-import { License } from '@rocket.chat/license';
 import { EmojiCustom, LivechatTrigger, LivechatVisitors, LivechatRooms, LivechatDepartment } from '@rocket.chat/models';
 import { Meteor } from 'meteor/meteor';
 
@@ -14,11 +13,10 @@ export function online(department: string, skipSettingCheck = false, skipFallbac
 
 async function findTriggers(): Promise<Pick<ILivechatTrigger, '_id' | 'actions' | 'conditions' | 'runOnce'>[]> {
 	const triggers = await LivechatTrigger.findEnabled().toArray();
-	const hasLicense = License.hasModule('livechat-enterprise');
 	const premiumActions = ['use-external-service'];
 
 	return triggers
-		.filter(({ actions }) => hasLicense || actions.some((c) => !premiumActions.includes(c.name)))
+		.filter(({ actions }) => !actions.some((action) => premiumActions.includes(action.name)))
 		.map(({ _id, actions, conditions, runOnce }) => ({
 			_id,
 			actions,
