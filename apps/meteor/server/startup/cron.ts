@@ -1,7 +1,6 @@
 import { Logger } from '@rocket.chat/logger';
 import { Meteor } from 'meteor/meteor';
 
-import { federationCron } from '../cron/federation';
 import { npsCron } from '../cron/nps';
 import { oembedCron } from '../cron/oembed';
 import { startCron } from '../cron/start';
@@ -19,7 +18,6 @@ Meteor.defer(async () => {
 	await usageReportCron(logger);
 	await npsCron();
 	await temporaryUploadCleanupCron();
-	await federationCron();
 	await videoConferencesCron();
 	await userDataDownloadsCron();
 });

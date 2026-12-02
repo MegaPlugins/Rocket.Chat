@@ -1,19 +1,13 @@
-import type { IAppServerOrchestrator } from '@rocket.chat/apps';
 import type { IWorkspaceToken } from '@rocket.chat/apps-engine/definition/cloud/IWorkspaceToken';
 import { CloudWorkspaceBridge } from '@rocket.chat/apps-engine/server/bridges/CloudWorkspaceBridge';
 
-import { getWorkspaceAccessTokenWithScope } from '../../../cloud/server';
-
+/**
+ * FansClube does not register with Rocket.Chat Cloud or issue workspace tokens.
+ * Keep the Apps Engine bridge contract available, but fail explicitly when an
+ * app requests a Cloud workspace token.
+ */
 export class AppCloudBridge extends CloudWorkspaceBridge {
-	constructor(private readonly orch: IAppServerOrchestrator) {
-		super();
-	}
-
-	public async getWorkspaceToken(scope: string, appId: string): Promise<IWorkspaceToken> {
-		this.orch.debugLog(`App ${appId} is getting the workspace's token`);
-
-		const token = await getWorkspaceAccessTokenWithScope({ scope });
-
-		return token;
+	public async getWorkspaceToken(_scope: string, _appId: string): Promise<IWorkspaceToken> {
+		throw new Error('Cloud workspace tokens are unavailable in FansClube');
 	}
 }

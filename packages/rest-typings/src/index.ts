@@ -11,7 +11,6 @@ import type { BannersEndpoints } from './v1/banners';
 import type { CalendarEndpoints } from './v1/calendar';
 import type { ChannelsEndpoints } from './v1/channels';
 import type { ChatEndpoints } from './v1/chat';
-import type { CloudEndpoints } from './v1/cloud';
 import type { CommandsEndpoints } from './v1/commands';
 import type { CustomSoundEndpoint } from './v1/customSounds';
 import type { CustomUserStatusEndpoints } from './v1/customUserStatus';
@@ -56,7 +55,6 @@ export interface Endpoints
 		BannersEndpoints,
 		ChatEndpoints,
 		CommandsEndpoints,
-		CloudEndpoints,
 		CommandsEndpoints,
 		CustomUserStatusEndpoints,
 		DmEndpoints,
