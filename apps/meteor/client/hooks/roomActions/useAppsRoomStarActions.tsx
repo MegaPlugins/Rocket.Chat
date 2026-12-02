@@ -47,7 +47,7 @@ export const useAppsRoomStarActions = () => {
 						id: action.actionId,
 						icon: undefined,
 						title: getI18nKeyForApp(action.labelI18n, action.appId),
-						content: <Box is='span'>{t(`${Utilities.getI18nKeyForApp(action.labelI18n, action.appId)}`)}</Box>,
+						content: <Box is='span'>{t(getI18nKeyForApp(action.labelI18n, action.appId))}</Box>,
 						variant: action.variant,
 						groups: ['group', 'channel', 'live', 'team', 'direct', 'direct_multiple'],
 						onClick: () => {
