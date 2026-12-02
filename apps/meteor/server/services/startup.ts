@@ -62,9 +62,7 @@ export const registerServices = async (): Promise<void> => {
 	api.registerService(new ImportService());
 	api.registerService(new UserService());
 
-	// FansClube replaces the Enterprise presence package with its own local service.
-	if (!isRunningMs()) {
-		api.registerService(new Authorization());
-		api.registerService(new FansClubePresenceService());
-	}
+	// FansClube runs as a self-contained monolith with first-party authorization and presence.
+	api.registerService(new Authorization());
+	api.registerService(new FansClubePresenceService());
 };
