@@ -3,7 +3,7 @@ import type { IUpload } from '@rocket.chat/apps-engine/definition/uploads';
 import type { IUploadDetails } from '@rocket.chat/apps-engine/definition/uploads/IUploadDetails';
 import { UploadBridge } from '@rocket.chat/apps-engine/server/bridges/UploadBridge';
 
-import { fileTypeFromBuffer } from 'file-type';
+import { fromBuffer } from 'file-type';
 import { FileUpload } from '../../../file-upload/server';
 import { sendFileMessage } from '../../../file-upload/server/methods/sendFileMessage';
 import { sendFileLivechatMessage } from '../../../livechat/server/methods/sendFileLivechatMessage';
@@ -51,7 +51,7 @@ export class AppUploadBridge extends UploadBridge {
 
 		const fileStore = FileUpload.getStore('Uploads');
 
-		details.type = (await fileTypeFromBuffer(buffer))?.mime || 'application/octet-stream';
+		details.type = (await fromBuffer(buffer))?.mime || 'application/octet-stream';
 
 		const uploadedFile = await fileStore.insert(getUploadDetails(details), buffer);
 		this.orch.debugLog(`The App ${appId} has created an upload`, uploadedFile);
