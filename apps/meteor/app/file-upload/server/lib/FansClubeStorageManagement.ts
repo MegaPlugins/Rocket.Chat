@@ -1,9 +1,14 @@
 import { readFileSync } from 'fs';
 
+import { db } from '../../../../server/database/utils';
+
 import { FansClubeHttpStorageRepository } from './FansClubeHttpStorageRepository';
 import type { StorageConfig } from './FansClubeObjectStorage';
 import { FansClubeStorageRegistry, StorageCredentialVault } from './FansClubeStorageRegistry';
 import { createFansClubeObjectStorage } from './createFansClubeObjectStorage';
+
+type RoomStorageBinding = { _id: string; ownerId: string; storageId: string; updatedAt: Date };
+const bindings = () => db.collection<RoomStorageBinding>('fansclube_room_storage_bindings');
 
 const encryptionKeyPath = '/run/secrets/fansclube-storage-encryption.key';
 
@@ -30,7 +35,30 @@ export class FansClubeStorageManagement {
 
 	async resolveRoomStorage(roomId: string) {
 		const ownerId = await this.resolveRoomOwner(roomId);
-		return { ownerId, ...(await this.registry.resolve(ownerId)) };
+		const binding = await bindings().findOne({ _id: roomId });
+		if (!binding || binding.ownerId !== ownerId) throw new Error('Room storage not explicitly configured');
+		return { ownerId, ...(await this.registry.resolve(ownerId, binding.storageId)) };
+	}
+
+	private async authorizeRoomManagement(userId: string, botId: number, roomId: string) {
+		const ownerId = await this.repository.resolveOwnerForAuthenticatedUser(botId, userId);
+		if (await this.resolveRoomOwner(roomId) !== ownerId) throw new Error('Room management denied');
+		return ownerId;
+	}
+
+	async listRoomStorage(userId: string, botId: number, roomId: string) {
+		const ownerId = await this.authorizeRoomManagement(userId, botId, roomId);
+		const list = await this.registry.list(ownerId);
+		const binding = await bindings().findOne({ _id: roomId });
+		if (binding && binding.ownerId !== ownerId) throw new Error('Room storage ownership conflict');
+		return { ...list, selectedId: binding?.storageId };
+	}
+
+	async selectRoomStorage(userId: string, botId: number, roomId: string, storageId: string) {
+		const ownerId = await this.authorizeRoomManagement(userId, botId, roomId);
+		const list = await this.registry.list(ownerId);
+		if (!list.records.some(record => record.id === storageId)) throw new Error('Storage not found');
+		await bindings().updateOne({ _id: roomId, ownerId }, { $set: { storageId, updatedAt: new Date() }, $setOnInsert: { ownerId } }, { upsert: true });
 	}
 
 	async resolveMediaStorage(ownerId: string, storageId: string) {

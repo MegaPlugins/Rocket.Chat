@@ -154,3 +154,34 @@ API.v1.addRoute(
 		},
 	},
 );
+
+API.v1.addRoute(
+	'fansclube.storage.roomList',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 20, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store, private');
+			const body = parse(this.bodyParams, ['botId', 'roomId']);
+			const id = botId(body.botId);
+			const roomId = mediaId(body.roomId);
+			const result = await safe(() => FansClubeStorageManagement.fromMountedSecrets().listRoomStorage(this.userId, id, roomId));
+			return API.v1.success({ selectedId: result.selectedId, records: result.records.map(({ ownerId: _ownerId, ...record }) => record) });
+		},
+	},
+);
+
+API.v1.addRoute(
+	'fansclube.storage.roomSelect',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 10, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store, private');
+			const body = parse(this.bodyParams, ['botId', 'roomId', 'storageId']);
+			const id = botId(body.botId);
+			const roomId = mediaId(body.roomId);
+			const storageId = mediaId(body.storageId);
+			await safe(() => FansClubeStorageManagement.fromMountedSecrets().selectRoomStorage(this.userId, id, roomId, storageId));
+			return API.v1.success();
+		},
+	},
+);
