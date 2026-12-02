@@ -4,6 +4,6 @@ import { sdk } from '../../app/utils/client/lib/SDKClient';
 export const fetchFeatures = (): Promise<string[]> =>
 	new Promise((resolve, reject) => {
 		CachedCollectionManager.onLogin(() => {
-			sdk.call('license:getModules').then(resolve, reject);
+			sdk.call('fansclube:getCapabilities').then(resolve, reject);
 		});
 	});
