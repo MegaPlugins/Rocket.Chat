@@ -1,0 +1,83 @@
+name: FansClube - Structural Validation (no Docker)
+
+on:
+  push:
+    branches:
+      - fansclube-historical-import-7.0.4
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fansclube-structural-validation
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fansclube-historical-import-7.0.4
+
+      - name: Verify source version
+        run: |
+          test "$(node -p "require('./package.json').version")" = "7.0.4"
+          df -h
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.17.0'
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: '1.37.1'
+
+      - name: Install build tools
+        run: |
+          corepack enable
+          corepack prepare yarn@4.5.0 --activate
+          sudo apt-get update
+          sudo apt-get install -y build-essential python3 pkg-config
+          curl --fail --silent --show-error --location https://install.meteor.com/?release=3.0.3 | sh
+          echo "$HOME/.meteor" >> "$GITHUB_PATH"
+
+      - name: Refresh dependency lockfile
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: yarn install
+
+      - name: Verify immutable dependency installation
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: 'true'
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: yarn install --immutable
+
+      - name: Build workspace packages
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: yarn build
+
+      - name: TypeScript validation
+        run: yarn turbo run typecheck
+
+      - name: Compile FansClube (no Docker image)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          METEOR_DISABLE_OPTIMISTIC_CACHING: '1'
+        run: |
+          yarn build:ci
+          test -f /tmp/dist/bundle/main.js
+
+      - name: Upload compiled bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: fansclube-validated-bundle
+          path: /tmp/dist/bundle
+          retention-days: 3
+          compression-level: 0
