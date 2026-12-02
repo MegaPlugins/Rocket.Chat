@@ -11,7 +11,7 @@ import type { BannersEndpoints } from './v1/banners';
 import type { CalendarEndpoints } from './v1/calendar';
 import type { ChannelsEndpoints } from './v1/channels';
 import type { ChatEndpoints } from './v1/chat';
-import type { FansClubeEndpoints } from './v1/fansclube';
+import type { FansClubeEndpoints, LegacyCommunityEndpoints } from './v1/fansclube';
 import type { CommandsEndpoints } from './v1/commands';
 import type { CustomSoundEndpoint } from './v1/customSounds';
 import type { CustomUserStatusEndpoints } from './v1/customUserStatus';
@@ -51,6 +51,7 @@ import type { WebdavEndpoints } from './v1/webdav';
 // eslint-disable-next-line @typescript-eslint/naming-convention
 export interface Endpoints
 	extends FansClubeEndpoints,
+		LegacyCommunityEndpoints,
 		ChannelsEndpoints,
 		MeEndpoints,
 		ModerationEndpoints,
