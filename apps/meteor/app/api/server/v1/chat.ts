@@ -162,7 +162,7 @@ API.v1.addRoute(
 	{ authRequired: true },
 	{
 		async post() {
-			const messageReturn = (await applyAirGappedRestrictionsValidation(() => processWebhookMessage(this.bodyParams, this.user)))[0];
+			const messageReturn = (await applyAirGappedRestrictionsValidation(() => processWebhookMessage(this.bodyParams, this.user.username ? this.user as typeof this.user & { username: string } : (() => { throw new Meteor.Error('error-invalid-user', 'Username is required'); })())))[0];
 
 			if (!messageReturn) {
 				return API.v1.failure('unknown-error');
