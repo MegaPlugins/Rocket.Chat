@@ -1,4 +1,5 @@
 import '../app/cors/server';
+import '../app/fansclube-capabilities/server';
 import '../app/2fa/server';
 import '../app/api/server';
 import '../app/apple/server';
