@@ -3,10 +3,10 @@ import { check } from 'meteor/check';
 import { Meteor } from 'meteor/meteor';
 
 Meteor.methods({
-	'fansclube:getCapabilities'(): string[] {
+	async 'fansclube:getCapabilities'(): Promise<string[]> {
 		return FansClubeCapabilities.getCapabilities();
 	},
-	'fansclube:hasCapability'(capability: string): boolean {
+	async 'fansclube:hasCapability'(capability: string): Promise<boolean> {
 		check(capability, String);
 		return FansClubeCapabilities.hasCapability(capability);
 	},
