@@ -44,6 +44,6 @@ export const useRemoveCannedResponse = () => {
 
 declare module '@rocket.chat/ddp-client' {
 	interface ServerMethods {
-		removeCannedResponse(_id: string): Promise<void>;
+		removeCannedResponse(_id: string): void;
 	}
 }
