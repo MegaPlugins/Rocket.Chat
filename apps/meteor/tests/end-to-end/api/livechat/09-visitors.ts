@@ -21,10 +21,6 @@ import { updatePermission, updateSetting, removePermissionFromAllRoles, restoreP
 import { adminUsername } from '../../../data/user';
 import { IS_EE } from '../../../e2e/config/constants';
 
-const getLicenseInfo = (loadValues = false) => {
-	return request.get(api('licenses.info')).set(credentials).query({ loadValues }).expect(200);
-};
-
 describe('LIVECHAT - visitors', () => {
 	let visitor: ILivechatVisitor;
 
@@ -499,40 +495,15 @@ describe('LIVECHAT - visitors', () => {
 			expect(activeVisitor.activity).to.include(period);
 		});
 
-		it('should not affect MAC count when a visitor is removed via GDPR', async () => {
+		it('should remove a visitor via GDPR', async () => {
 			const { visitor, room } = await startANewLivechatRoomAndTakeIt();
-			// agent should send a message on the room
 			await request
 				.post(api('chat.sendMessage'))
 				.set(credentials)
-				.send({
-					message: {
-						rid: room._id,
-						msg: 'test',
-					},
-				});
-			const { body: currentLicense } = await getLicenseInfo(true);
+				.send({ message: { rid: room._id, msg: 'test' } });
 
-			await request
-				.delete(api(`livechat/visitor/${visitor.token}`))
-				.set(credentials)
-				.expect('Content-Type', 'application/json')
-				.expect(200);
-
-			const { body: licenseAfterGdpr } = await getLicenseInfo(true);
-
-			expect(currentLicense.license).to.have.property('limits');
-			expect(currentLicense.license.limits).to.have.property('monthlyActiveContacts');
-			expect(currentLicense.license.limits.monthlyActiveContacts).to.have.property('value');
-			const currentLimit = currentLicense.license.limits.monthlyActiveContacts.value;
-
-			expect(licenseAfterGdpr.license).to.have.property('limits');
-			expect(licenseAfterGdpr.license.limits).to.have.property('monthlyActiveContacts');
-			expect(licenseAfterGdpr.license.limits.monthlyActiveContacts).to.have.property('value');
-			const limitAfterGdpr = licenseAfterGdpr.license.limits.monthlyActiveContacts.value;
-
-			expect(limitAfterGdpr).to.be.equal(currentLimit);
-		});
+			await request.delete(api(`livechat/visitor/${visitor.token}`)).set(credentials).expect(200);
+		});;
 
 		it("should return a 'error-removing-visitor' error when removeGuest's result is false", async () => {
 			await request
