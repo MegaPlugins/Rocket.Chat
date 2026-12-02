@@ -93,3 +93,51 @@ O `LICENSE` raiz declara MIT para conteúdo fora de `ee/` e `apps/meteor/ee/`, c
 - [ ] Executar testes e publicar somente após validação jurídica e técnica.
 
 **Regra operacional:** não alterar MongoDB, não remover credenciais em produção e não implantar imagem até haver implementação revisada, backup e testes de regressão.
+
+
+---
+
+## Registro de execução V55 — 02/12/2026
+
+**Branch:** `fansclube-historical-import-7.0.4`  
+**Commit anterior à frente:** `6fa25a3cb1bbe417a6def7695970df09f77d3912`  
+**Último commit desta rodada:** `201b756206613b693ecdc11eaac3dcf69f4992ed`
+
+### Alterações publicadas no código Community
+
+- `apps/meteor/app/cloud/server/index.ts`: removido o startup automático, o cron de 12 horas e o registro dos métodos DDP Cloud. O módulo agora é uma fronteira explícita que rejeita tentativas de obter token Cloud.
+- `apps/meteor/server/startup/cloudRegistration.ts`: o setup local não força mais registro de Workspace.
+- `apps/meteor/server/startup/coreApps.ts`: removidos Cloud Announcements e NPS hospedado; banners locais, menções e videoconferência core permanecem registrados.
+- `apps/meteor/app/version-check/server/index.ts`: removida consulta automática e cron ao serviço de versões/anúncios Rocket.Chat. O canal próprio de releases FansClube ainda precisa ser implementado.
+- `apps/meteor/app/push/server/push.ts`: removidos o transporte e as funções do Push Gateway Rocket.Chat. O envio nativo APNs/FCM permanece no código e só funciona quando as credenciais próprias estiverem configuradas.
+- `apps/meteor/server/main.ts`: removido o bootstrap do License Manager Enterprise, do EE Broker e da federação Enterprise.
+- `apps/meteor/client/main.ts`: removidos os entrypoints do Omnichannel e da interface Marketplace Rocket.Chat.
+- `apps/meteor/client/importPackages.ts`: removidos os entrypoints de License UI, Livechat Enterprise e Canned Responses.
+
+### Consequências funcionais imediatas
+
+- Omnichannel não faz parte do produto e está fora do runtime.
+- Marketplace Rocket.Chat não é mais carregado pela interface cliente.
+- Apps Engine Enterprise não é inicializado pelo bootstrap EE; a distribuição/instalação própria de apps ainda não existe.
+- O License Manager Enterprise e os módulos carregados pelo EE bootstrap deixam de ser inicializados. Recursos como LDAP, auditoria Enterprise, Device Management, Engagement Dashboard, recibos de leitura Enterprise, VoIP Enterprise, federação Enterprise, API Enterprise e Canned Responses ficam temporariamente indisponíveis até decisão/substituição individual.
+- Login corporativo/SAML e demais integrações precisam ser verificados por seus próprios entrypoints; não presumir que foram removidos apenas por esta rodada.
+- Push nativo não é equivalente a push homologado: a V54 indicou credenciais FCM/APNs vazias na consulta de produção. Não declarar notificações móveis homologadas.
+
+### Limite jurídico e técnico ainda aberto
+
+O código restrito continua presente no histórico e em diretórios `ee/` e `apps/meteor/ee/`; a dependência/workspace `@rocket.chat/license` também ainda precisa ser removida ou substituída por implementação independente. Esta rodada interrompeu o carregamento dos principais entrypoints Enterprise, mas **não certifica que a árvore final nem o bundle deixaram de conter todo código restrito**. Não distribuir nem implantar como versão independente antes de concluir o inventário de imports transitivos, retirar os componentes restritos e validar as licenças dos demais componentes.
+
+### Testes e implantação
+
+As alterações foram publicadas no GitHub, mas não houve execução de TypeScript, testes unitários, build Docker, deploy ou teste funcional nesta rodada. A imagem instalada em produção não foi alterada. O R2 e o Android permanecem conforme V54, sem homologação adicional.
+
+### Próximas tarefas
+
+- [ ] Remover a dependência de workspace `@rocket.chat/license` e mapear todos os imports transitivos; criar um serviço próprio de capacidades/entitlements sem copiar código EE.
+- [ ] Retirar os diretórios/código EE incompatíveis da distribuição final, preservando avisos e licenças de terceiros; não fazer exclusão em massa antes de mapear dependências.
+- [ ] Auditar `ee/`, `apps/meteor/ee/`, workspaces, scripts de build, importPackages e bundle para provar ausência de código Enterprise restrito.
+- [ ] Fazer inventário funcional individual de LDAP, SAML, auditoria, Device Management, Engagement Dashboard, read receipts, VoIP, federação, Canned Responses e Apps Engine; classificar preservar/reimplementar/fora do escopo.
+- [ ] Implementar serviço próprio de releases/atualizações FansClube.
+- [ ] Desenhar catálogo/distribuição própria de Apps somente após decidir se Apps Engine será reconstruído e validar licenças dos apps.
+- [ ] Revisar todos os endpoints e domínios de saída Rocket.Chat Cloud, incluindo OAuth, estatísticas, billing, telemetria e caminhos de downgrade; verificar chamadas residuais em clientes, jobs e módulos não carregados.
+- [ ] Executar build CI, testes de regressão e auditoria de rede antes de qualquer deploy.
