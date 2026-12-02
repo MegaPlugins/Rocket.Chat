@@ -6,8 +6,20 @@
 		"incremental": true,
 		"allowImportingTsExtensions": true,
 		"paths": {
-			"mongodb": ["node_modules/mongodb"]
+			"mongodb": [
+				"node_modules/mongodb"
+			],
+			"@rocket.chat/base64": [
+				"../../packages/base64/src/base64.ts"
+			]
 		}
 	},
-	"exclude": [".meteor", "./packages", "./imports/client", "./ee/server/services", "public/", "private"]
+	"exclude": [
+		".meteor",
+		"./packages",
+		"./imports/client",
+		"./ee/server/services",
+		"public/",
+		"private"
+	]
 }
