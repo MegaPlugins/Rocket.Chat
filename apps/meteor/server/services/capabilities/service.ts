@@ -21,7 +21,7 @@ const CORE_CAPABILITIES = [
 	'search',
 ] as const;
 
-const OPTIONAL_CAPABILITIES = new Set([
+const OPTIONAL_CAPABILITIES = new Set<string>([
 	'video-conference',
 	'push-notifications',
 	'custom-emoji',
