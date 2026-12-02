@@ -42,7 +42,7 @@ export class OmnichannelService extends ServiceClassInternal implements IOmnicha
 		return this.queueWorker;
 	}
 
-	async isWithinMACLimit(_room: AtLeast<IOmnichannelRoom, 'v'>): Promise<boolean> {
-		return true;
+	isWithinMACLimit(_room: AtLeast<IOmnichannelRoom, 'v'>): Promise<boolean> {
+		return Promise.resolve(true);
 	}
 }
