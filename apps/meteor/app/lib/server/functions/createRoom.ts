@@ -1,7 +1,7 @@
 /* eslint-disable complexity */
 import { AppEvents, Apps } from '@rocket.chat/apps';
 import { AppsEngineException } from '@rocket.chat/apps-engine/definition/exceptions';
-import { Federation, FederationEE, License, Message, Team } from '@rocket.chat/core-services';
+import { Message, Team } from '@rocket.chat/core-services';
 import type { ICreateRoomParams, ISubscriptionExtraData } from '@rocket.chat/core-services';
 import type { ICreatedRoom, IUser, IRoom, RoomType } from '@rocket.chat/core-typings';
 import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
@@ -24,37 +24,17 @@ const onlyUsernames = (members: unknown): members is string[] =>
 
 async function createUsersSubscriptions({
 	room,
-	shouldBeHandledByFederation,
 	members,
 	now,
 	owner,
 	options,
 }: {
 	room: IRoom;
-	shouldBeHandledByFederation: boolean;
 	members: string[];
 	now: Date;
 	owner: IUser;
 	options?: ICreateRoomParams['options'];
 }) {
-	if (shouldBeHandledByFederation) {
-		const extra: Partial<ISubscriptionExtraData> = {
-			...options?.subscriptionExtra,
-			open: true,
-			ls: now,
-			roles: ['owner'],
-			...(room.prid && { prid: room.prid }),
-			...getDefaultSubscriptionPref(owner),
-		};
-
-		const { insertedId } = await Subscriptions.createWithRoomAndUser(room, owner, extra);
-
-		if (insertedId) {
-			await notifyOnRoomChanged(room, 'inserted');
-		}
-
-		return;
-	}
 
 	const subs = [];
 
@@ -66,7 +46,6 @@ async function createUsersSubscriptions({
 
 	for await (const member of membersCursor) {
 		try {
-			await callbacks.run('federation.beforeAddUserToARoom', { user: member, inviter: owner }, room);
 			await callbacks.run('beforeAddedToRoom', { user: member, inviter: owner });
 		} catch (error) {
 			continue;
@@ -230,12 +209,6 @@ export const createRoom = async <T extends RoomType>(
 		Object.assign(roomProps, eventResult);
 	}
 
-	const shouldBeHandledByFederation = roomProps.federated === true || owner.username.includes(':');
-
-	if (shouldBeHandledByFederation) {
-		const federation = (await License.hasValidLicense()) ? FederationEE : Federation;
-		await federation.beforeCreateRoom(roomProps);
-	}
 
 	if (type === 'c') {
 		await callbacks.run('beforeCreateChannel', owner, roomProps);
@@ -245,7 +218,7 @@ export const createRoom = async <T extends RoomType>(
 
 	void notifyOnRoomChanged(room, 'inserted');
 
-	await createUsersSubscriptions({ room, members, now, owner, options, shouldBeHandledByFederation });
+	await createUsersSubscriptions({ room, members, now, owner, options });
 
 	if (type === 'c') {
 		if (room.teamId) {
@@ -259,9 +232,6 @@ export const createRoom = async <T extends RoomType>(
 		callbacks.runAsync('afterCreatePrivateGroup', owner, room);
 	}
 	callbacks.runAsync('afterCreateRoom', owner, room);
-	if (shouldBeHandledByFederation) {
-		callbacks.runAsync('federation.afterCreateFederatedRoom', room, { owner, originalMemberList: members });
-	}
 
 	void Apps.self?.triggerEvent(AppEvents.IPostRoomCreate, room);
 	return {
