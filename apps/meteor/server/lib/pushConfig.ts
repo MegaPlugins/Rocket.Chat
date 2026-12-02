@@ -90,8 +90,7 @@ settings.watch<boolean>('Push_enable', async (enabled) => {
 		  }
 		| undefined;
 
-{
-		gcm = {
+	gcm = {
 			apiKey: settings.get('Push_gcm_api_key'),
 			projectNumber: settings.get('Push_gcm_project_number'),
 		};
@@ -118,7 +117,6 @@ settings.watch<boolean>('Push_enable', async (enabled) => {
 		if (!gcm.apiKey || gcm.apiKey.trim() === '' || !gcm.projectNumber || gcm.projectNumber.trim() === '') {
 			gcm = undefined;
 		}
-	}
 
 	Push.configure({
 		apn,
