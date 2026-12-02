@@ -33,6 +33,6 @@ export const useRemoveBusinessHour = () => {
 
 declare module '@rocket.chat/ddp-client' {
 	interface ServerMethods {
-		'livechat:removeBusinessHour'(_id: string, type: string): Promise<void>;
+		'livechat:removeBusinessHour'(_id: string, type: string): void;
 	}
 }
