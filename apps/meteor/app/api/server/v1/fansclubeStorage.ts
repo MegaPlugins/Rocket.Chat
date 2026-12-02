@@ -109,6 +109,19 @@ function mediaId(value: unknown): string {
 }
 
 API.v1.addRoute(
+	'fansclube.media.eligibility',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 30, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			this.response.setHeader('Cache-Control', 'no-store, private');
+			const body = parse(this.bodyParams, ['roomId']);
+			const roomId = mediaId(body.roomId);
+			return API.v1.success(await FansClubeMediaService.eligibility(this.userId, roomId));
+		},
+	},
+);
+
+API.v1.addRoute(
 	'fansclube.media.begin',
 	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 10, intervalTimeInMS: 60000 } },
 	{
