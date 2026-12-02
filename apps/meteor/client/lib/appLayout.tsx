@@ -6,7 +6,6 @@ const ConnectionStatusBar = lazy(() => import('../components/connectionStatus/Co
 const BannerRegion = lazy(() => import('../views/banners/BannerRegion'));
 const ModalRegion = lazy(() => import('../views/modal/ModalRegion'));
 const ActionManagerBusyState = lazy(() => import('../components/ActionManagerBusyState'));
-const CloudAnnouncementsRegion = lazy(() => import('../views/cloud/CloudAnnouncementsRegion'));
 
 type AppLayoutDescriptor = ReactElement | null;
 
@@ -31,7 +30,6 @@ class AppLayoutSubscription extends Emitter<{ update: void }> {
 			<>
 				<ConnectionStatusBar />
 				<ActionManagerBusyState />
-				<CloudAnnouncementsRegion />
 				<BannerRegion />
 				{element}
 				<ModalRegion />
