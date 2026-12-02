@@ -177,7 +177,9 @@ class PushClass {
 	}
 
 	private shouldUseGateway(): boolean {
-		return Boolean(!!this.options.gateways && settings.get('Register_Server') && settings.get('Cloud_Service_Agree_PrivacyTerms'));
+		// FansClube never relays device tokens or notification payloads through Rocket.Chat Cloud.
+		// Native APNs/FCM delivery remains available when configured by the operator.
+		return false;
 	}
 
 	private async sendNotificationNative(
