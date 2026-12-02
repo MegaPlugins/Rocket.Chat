@@ -1,5 +1,6 @@
 import type { IUpload } from '@rocket.chat/core-typings';
 import { Messages, Subscriptions, Uploads, Users } from '@rocket.chat/models';
+import sharp from 'sharp';
 
 import { canAccessRoomIdAsync } from '../../../authorization/server/functions/canAccessRoom';
 import { canSendMessageAsync } from '../../../authorization/server/functions/canSendMessage';
@@ -82,7 +83,7 @@ export class FansClubeMediaService {
 			const path = FileUpload.getPath(record.finalId + '/' + encodeURIComponent(record.name));
 			const file: IUpload = {
 				_id: record.finalId, rid: roomId, userId, name: record.name, type: record.type, size: record.bytes,
-				store: externalStore, path, url: path, complete: true, uploading: false, progress: 1,
+				store: externalStore, path, url: path, description: metadata.description, complete: true, uploading: false, progress: 1,
 				typeGroup: record.type.startsWith('image/') ? 'image' : record.type.startsWith('video/') ? 'video' : 'file', uploadedAt: new Date(),
 			};
 			await Uploads.insertOne(file);
@@ -93,8 +94,12 @@ export class FansClubeMediaService {
 			};
 			if (record.type.startsWith('image/')) {
 				attachment.image_url = path; attachment.image_type = record.type; attachment.image_size = record.bytes;
-				if (Number.isSafeInteger(metadata.width) && Number.isSafeInteger(metadata.height) && metadata.width! > 0 && metadata.height! > 0) {
-					attachment.image_dimensions = { width: metadata.width, height: metadata.height };
+				try {
+					const imageMetadata = await sharp(content, { failOn: 'none' }).metadata();
+					if (imageMetadata.width && imageMetadata.height) attachment.image_dimensions = { width: imageMetadata.width, height: imageMetadata.height };
+					attachment.image_preview = await sharp(content, { failOn: 'none' }).resize(32, 32, { fit: 'inside' }).jpeg({ quality: 35 }).toBuffer().then((preview) => preview.toString('base64'));
+				} catch {
+					// Keep the original protected image link if the image decoder cannot create a preview.
 				}
 			} else if (record.type.startsWith('video/')) {
 				attachment.video_url = path; attachment.video_type = record.type; attachment.video_size = record.bytes;
