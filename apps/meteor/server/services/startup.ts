@@ -2,7 +2,6 @@ import { api } from '@rocket.chat/core-services';
 import { MongoInternals } from 'meteor/mongo';
 
 import { AuthorizationLivechat } from '../../app/livechat/server/roomAccessValidator.internalService';
-import { isRunningMs } from '../lib/isRunningMs';
 import { AnalyticsService } from './analytics/service';
 import { AppsEngineService } from './apps-engine/service';
 import { Authorization } from './authorization/service';
