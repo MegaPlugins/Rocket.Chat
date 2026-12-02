@@ -7,7 +7,7 @@ import type { Serialized } from '@rocket.chat/core-typings';
 import { hasAtLeastOnePermission } from '../../app/authorization/client';
 import { sdk } from '../../app/utils/client/lib/SDKClient';
 import { dispatchToastMessage } from '../lib/toast';
-import type { App } from '../views/marketplace/types';
+import type { App } from './@types/App';
 import type { IAppExternalURL, ICategory } from './@types/IOrchestrator';
 import { RealAppsEngineUIHost } from './RealAppsEngineUIHost';
 
@@ -56,45 +56,13 @@ class AppClientOrchestrator {
 		throw new Error('Invalid response from API');
 	}
 
-	public async getAppsFromMarketplace(isAdminUser?: boolean): Promise<{ apps: App[]; error?: unknown }> {
-		let result: App[] = [];
-		try {
-			result = await sdk.rest.get('/apps/marketplace', { isAdminUser: isAdminUser ? isAdminUser.toString() : 'false' });
-		} catch (e) {
-			if (isErrorObject(e)) {
-				return { apps: [], error: e.error };
-			}
-			if (typeof e === 'string') {
-				return { apps: [], error: e };
-			}
-		}
-
-		if (!Array.isArray(result)) {
-			// TODO: chapter day: multiple results are returned, but we only need one
-			return { apps: [], error: 'Invalid response from API' };
-		}
-
-		const apps = (result as App[]).map((app: App) => {
-			const { latest, appRequestStats, price, pricingPlans, purchaseType, isEnterpriseOnly, modifiedAt, bundledIn, requestedEndUser } = app;
-			return {
-				...latest,
-				appRequestStats,
-				price,
-				pricingPlans,
-				purchaseType,
-				isEnterpriseOnly,
-				modifiedAt,
-				bundledIn,
-				requestedEndUser,
-			};
-		});
-
-		return { apps, error: undefined };
+	public async getAppsFromMarketplace(_isAdminUser?: boolean): Promise<{ apps: App[]; error?: unknown }> {
+		return { apps: [], error: undefined };
 	}
 
 	public async getAppsOnBundle(bundleId: string): Promise<App[]> {
-		const { apps } = await sdk.rest.get(`/apps/bundles/${bundleId}/apps`);
-		return apps;
+		void bundleId;
+		return [];
 	}
 
 	public async getApp(appId: string): Promise<App> {
@@ -106,77 +74,28 @@ class AppClientOrchestrator {
 		await sdk.rest.post(`/apps/${appId}/settings`, { settings });
 	}
 
-	public async installApp(appId: string, version: string, permissionsGranted?: IPermission[]): Promise<App> {
-		const { app } = (await sdk.rest.post<'/apps'>('/apps', {
-			appId,
-			marketplace: true,
-			version,
-			permissionsGranted,
-		})) as { app: App };
-		return app;
+	public async installApp(_appId: string, _version: string, _permissionsGranted?: IPermission[]): Promise<App> {
+		throw new Error('FansClube app catalog and installer are not available yet');
 	}
 
-	public async updateApp(appId: string, version: string, permissionsGranted?: IPermission[]): Promise<App> {
-		const result = await sdk.rest.post<'/apps/:id'>(`/apps/${appId}`, {
-			appId,
-			marketplace: true,
-			version,
-			permissionsGranted,
-		});
-
-		if ('app' in result) {
-			return result.app;
-		}
-		throw new Error('App not found');
+	public async updateApp(_appId: string, _version: string, _permissionsGranted?: IPermission[]): Promise<App> {
+		throw new Error('FansClube app catalog and updater are not available yet');
 	}
 
-	public async buildExternalUrl(appId: string, purchaseType: 'buy' | 'subscription' = 'buy', details = false): Promise<IAppExternalURL> {
-		const result = await sdk.rest.get('/apps/buildExternalUrl', {
-			appId,
-			purchaseType,
-			details: `${details}`,
-		});
-
-		if ('url' in result) {
-			return result;
-		}
-
-		throw new Error('Failed to build external url');
+	public async buildExternalUrl(_appId: string): Promise<IAppExternalURL> {
+		throw new Error('External Rocket.Chat app commerce is disabled in FansClube');
 	}
 
-	public async buildExternalAppRequest(appId: string) {
-		const result = await sdk.rest.get('/apps/buildExternalAppRequest', {
-			appId,
-		});
-
-		if ('url' in result) {
-			return result;
-		}
-		throw new Error('Failed to build App Request external url');
+	public async buildExternalAppRequest(_appId: string): Promise<IAppExternalURL> {
+		throw new Error('External Rocket.Chat app requests are disabled in FansClube');
 	}
 
-	public async buildIncompatibleExternalUrl(appId: string, appVersion: string, action: string): Promise<IAppExternalURL> {
-		const result = await sdk.rest.get('/apps/incompatibleModal', {
-			appId,
-			appVersion,
-			action,
-		});
-
-		if ('url' in result) {
-			return result;
-		}
-
-		throw new Error('Failed to build external url');
+	public async buildIncompatibleExternalUrl(_appId: string, _appVersion: string, _action: string): Promise<IAppExternalURL> {
+		throw new Error('External Rocket.Chat app commerce is disabled in FansClube');
 	}
 
 	public async getCategories(): Promise<Serialized<ICategory[]>> {
-		const result = await sdk.rest.get('/apps/categories');
-
-		if (Array.isArray(result)) {
-			// TODO: chapter day: multiple results are returned, but we only need one
-			return result as Serialized<ICategory>[];
-		}
-		throw new Error('Failed to get categories');
+		return [];
 	}
 }
 
