@@ -114,7 +114,7 @@ export class FansClubeHttpStorageRepository implements StorageRepository {
 
 	/** Only pass the ID of the authenticated session, never a user ID from request parameters. */
 	async resolveOwnerForAuthenticatedUser(botId: number, authenticatedUserId: string): Promise<string> {
-		if (!Number.isInteger(botId) || botId < 1 || botId > 2147483647 || !/^[A-Za-z0-9_-]{1,128}$/.test(authenticatedUserId)) {
+		if (!Number.isInteger(botId) || botId < 0 || botId > 2147483647 || !/^[A-Za-z0-9_-]{1,128}$/.test(authenticatedUserId)) {
 			throw new Error('Storage owner denied');
 		}
 		const user = await Users.findOneById(authenticatedUserId, {
