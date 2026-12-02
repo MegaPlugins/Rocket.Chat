@@ -1,12 +1,10 @@
 import type { IStats } from '@rocket.chat/core-typings';
-import { Button, Card, CardBody, CardControls } from '@rocket.chat/fuselage';
-import { useMutableCallback } from '@rocket.chat/fuselage-hooks';
-import { useRouter, useTranslation } from '@rocket.chat/ui-contexts';
+import { Card, CardBody } from '@rocket.chat/fuselage';
+import { useTranslation } from '@rocket.chat/ui-contexts';
 import type { ReactElement } from 'react';
 import React, { memo } from 'react';
 
 import { useFormatMemorySize } from '../../../../hooks/useFormatMemorySize';
-import { useHasLicenseModule } from '../../../../hooks/useHasLicenseModule';
 import WorkspaceCardSection from '../components/WorkspaceCardSection';
 import WorkspaceCardTextSeparator from '../components/WorkspaceCardTextSeparator';
 
@@ -17,14 +15,6 @@ type UsersUploadsCardProps = {
 const UsersUploadsCard = ({ statistics }: UsersUploadsCardProps): ReactElement => {
 	const t = useTranslation();
 	const formatMemorySize = useFormatMemorySize();
-
-	const router = useRouter();
-
-	const handleEngagement = useMutableCallback(() => {
-		router.navigate('/admin/engagement');
-	});
-
-	const canViewEngagement = useHasLicenseModule('engagement-dashboard');
 
 	return (
 		<Card height='full'>
@@ -66,11 +56,6 @@ const UsersUploadsCard = ({ statistics }: UsersUploadsCardProps): ReactElement =
 				/>
 			</CardBody>
 
-			<CardControls>
-				<Button disabled={!canViewEngagement} medium onClick={handleEngagement}>
-					{t('See_on_Engagement_Dashboard')}
-				</Button>
-			</CardControls>
 		</Card>
 	);
 };
