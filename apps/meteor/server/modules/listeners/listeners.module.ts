@@ -267,17 +267,9 @@ export class ListenersModule {
 		});
 
 		service.onEvent('watch.settings', async ({ clientAction, setting }): Promise<void> => {
-			// if a EE setting changed make sure we broadcast the correct value according to license
+			// Never expose Enterprise-only setting values without their licensed implementation.
 			if (clientAction !== 'removed' && isSettingEnterprise(setting)) {
-				try {
-					const result = await EnterpriseSettings.changeSettingValue(setting);
-					if (result !== undefined && !(result instanceof Error)) {
-						setting.value = result;
-					}
-				} catch (err: unknown) {
-					logger.error({ msg: 'Error getting proper enterprise setting value. Returning `invalidValue` instead.', err });
-					setting.value = setting.invalidValue;
-				}
+				setting.value = setting.invalidValue;
 			}
 
 			if (setting.hidden) {
