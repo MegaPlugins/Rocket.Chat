@@ -68,7 +68,7 @@ const AppsProvider = ({ children }: AppsProviderProps) => {
 					await queryClient.invalidateQueries(['fansclube', 'apps-installed']);
 				},
 				orchestrator: AppClientOrchestratorInstance,
-				privateAppsEnabled: true,
+				privateAppsEnabled: false,
 			}}
 		/>
 	);
