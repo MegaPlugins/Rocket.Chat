@@ -65,11 +65,6 @@
 			],
 			"cache": false
 		},
-		"ms": {
-			"dependsOn": [
-				"^build"
-			]
-		},
 		"@rocket.chat/meteor#build": {
 			"dependsOn": [
 				"^build"
