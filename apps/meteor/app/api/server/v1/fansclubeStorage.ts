@@ -144,12 +144,20 @@ API.v1.addRoute(
 	{
 		async post() {
 			this.response.setHeader('Cache-Control', 'no-store, private');
-			const body = parse(this.bodyParams, ['roomId', 'uploadId', 'caption']);
+			const body = parse(this.bodyParams, ['roomId', 'uploadId', 'caption', 'tmid', 'description', 'width', 'height']);
 			const roomId = mediaId(body.roomId);
 			const uploadId = mediaId(body.uploadId);
 			const caption = body.caption ?? '';
 			if (typeof caption !== 'string' || caption.length > 10000) return invalid();
-			return API.v1.success(await safe(() => FansClubeMediaService.confirm(this.userId, roomId, uploadId, caption)));
+			const metadata = {
+				tmid: body.tmid === undefined ? undefined : mediaId(body.tmid),
+				description: body.description === undefined ? undefined : string(body.description, 1000),
+				width: body.width === undefined ? undefined : body.width,
+				height: body.height === undefined ? undefined : body.height,
+			};
+			if ((metadata.width !== undefined && (!Number.isSafeInteger(metadata.width) || (metadata.width as number) <= 0)) ||
+				(metadata.height !== undefined && (!Number.isSafeInteger(metadata.height) || (metadata.height as number) <= 0))) return invalid();
+			return API.v1.success(await safe(() => FansClubeMediaService.confirm(this.userId, roomId, uploadId, caption, metadata)));
 		},
 	},
 );
