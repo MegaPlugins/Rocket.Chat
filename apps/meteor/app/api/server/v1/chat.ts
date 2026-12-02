@@ -224,8 +224,12 @@ API.v1.addRoute(
 				throw new Error("Cannot send system messages using 'chat.sendMessage'");
 			}
 
-			const historicalTimestamp = this.bodyParams.fansclubeHistoricalImport === true
-				? await authorizeFansClubeHistoricalTimestamp(this.userId, this.bodyParams.message.rid, this.bodyParams.message.ts)
+			const historicalImport = this.bodyParams.fansclubeHistoricalImport === true;
+			if (historicalImport && typeof this.bodyParams.message.rid !== 'string') {
+				throw new Meteor.Error('error-invalid-params', 'A room ID is required for historical import');
+			}
+			const historicalTimestamp = historicalImport
+				? await authorizeFansClubeHistoricalTimestamp(this.userId, this.bodyParams.message.rid as string, this.bodyParams.message.ts)
 				: undefined;
 			if (historicalTimestamp && (this.bodyParams.message.tmid || this.bodyParams.message.t || this.bodyParams.message.tshow)) {
 				throw new Meteor.Error('error-invalid-params', 'Historical import supports ordinary channel messages only');
