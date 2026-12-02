@@ -36,6 +36,7 @@ import { VoipAsteriskService } from './voip-asterisk/service';
 export const registerServices = async (): Promise<void> => {
 	const { db } = MongoInternals.defaultRemoteCollectionDriver().mongo;
 
+	api.registerService(new FansClubeCapabilitiesService());
 	api.registerService(new AppsEngineService());
 	api.registerService(new AnalyticsService());
 	api.registerService(new AuthorizationLivechat());
@@ -68,6 +69,5 @@ export const registerServices = async (): Promise<void> => {
 	if (!isRunningMs()) {
 		api.registerService(new Authorization());
 		api.registerService(new FansClubePresenceService());
-		api.registerService(new FansClubeCapabilitiesService());
 	}
 };
