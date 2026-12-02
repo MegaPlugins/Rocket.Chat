@@ -7,8 +7,11 @@ import { appLayout } from './appLayout';
 
 type GroupName = 'omnichannel' | 'account' | 'admin';
 
-type GroupIndexRoute<TGroupName extends GroupName> = Extract<`${TGroupName}-index`, keyof IRouterPaths>;
-type GroupPrefix<TGroupName extends GroupName> = IRouterPaths[GroupIndexRoute<TGroupName>]['pattern'];
+type GroupPrefix<TGroupName extends GroupName> = TGroupName extends 'omnichannel'
+	? '/omnichannel'
+	: TGroupName extends 'account'
+		? '/account'
+		: '/admin';
 
 type RouteNamesOf<TGroupName extends GroupName> = (
 	| keyof {
