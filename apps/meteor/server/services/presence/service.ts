@@ -80,7 +80,11 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 
 		const sessions = (await UsersSessions.findOneById(uid)) || { connections: [] };
 		const connectionStatus = this.resolveConnectionStatus(sessions.connections);
-		const resolvedStatus = status === UserStatus.OFFLINE ? UserStatus.OFFLINE : status === UserStatus.ONLINE ? connectionStatus : status;
+		const resolvedStatus = connectionStatus === UserStatus.OFFLINE || status === UserStatus.OFFLINE
+			? UserStatus.OFFLINE
+			: status === UserStatus.ONLINE
+				? connectionStatus
+				: status;
 		const result = await Users.updateStatusById(uid, {
 			statusDefault: status,
 			status: resolvedStatus,
@@ -111,7 +115,7 @@ export class FansClubePresenceService extends ServiceClassInternal implements IP
 		const sessions = (await UsersSessions.findOneById(uid)) || { connections: [] };
 		const connectionStatus = this.resolveConnectionStatus(sessions.connections);
 		const statusDefault = user.statusDefault || UserStatus.ONLINE;
-		const status = statusDefault === UserStatus.OFFLINE
+		const status = connectionStatus === UserStatus.OFFLINE || statusDefault === UserStatus.OFFLINE
 			? UserStatus.OFFLINE
 			: statusDefault === UserStatus.ONLINE
 				? connectionStatus
