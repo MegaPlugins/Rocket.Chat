@@ -221,3 +221,70 @@ Omnichannel Enterprise, Device Management, federação e serviços de microservi
 **Próxima ação operacional:** executar manualmente a workflow **FansClube - Build Docker Image**, na branch `fansclube-historical-import-7.0.4`. A workflow não tem mais inputs; ela sempre compila o HEAD atual, executa typecheck e build Meteor, e somente depois publica a imagem imutável GHCR. Não reutilizar artefatos históricos. Após o build, revisar o artefato `fansclube-lockfile-diff`, corrigir qualquer incompatibilidade indicada e executar testes funcionais antes de deploy.
 
 Ainda permanecem definições de tipo históricas relacionadas a licença/Cloud em alguns pacotes de tipos, sem runtime ativo. Elas devem ser removidas somente após a auditoria de imports/transitivos e sem quebrar contratos de terceiros.
+
+
+---
+
+## Registro de execução V57 — 02/12/2026
+
+**Base de código auditada antes deste registro:** `ea4bf857436370c0357997786a40a0ee5ddf936c`.  
+**Comparação com a base da frente:** 92 commits à frente de `6fa25a3cb1bbe417a6def7695970df09f77d3912`, 0 atrás.  
+**Build:** não executado neste HEAD. Nenhum deploy ou alteração de produção.
+
+### 1. Correções de referências residuais após a remoção Enterprise/Cloud
+
+- Removidos os entrypoints e arquivos REST `cloud.ts` e `federation.ts`, que ainda eram importados pelo registro de APIs apesar de seus módulos de implementação terem sido removidos.
+- Removidos os contratos REST `CloudEndpoints`, os testes E2E que ainda esperavam endpoints de registro Cloud e o método DDP `checkFederationConfiguration`, que ainda importava `@rocket.chat/license` e `FederationEE`.
+- Removidos o registro de settings e o cron da federação Rocket.Chat antiga, além do slash command inerte. O bridge interno de federação do Apps Engine agora retorna `null` para chaves, sem expor chaves persistidas.
+- O bridge Cloud Workspace do Apps Engine continua disponível apenas para preservar o contrato Community, mas rejeita explicitamente pedidos de token Cloud. Não registra workspace nem emite tokens.
+- Corrigido um bloco `export {` vazio em `packages/core-services/src/index.ts`, resíduo da retirada de exports Enterprise.
+
+### 2. Setup inicial local
+
+O assistente de primeiro acesso foi reduzido para duas etapas locais: criação do administrador e informações da organização. Foram retiradas chamadas a `cloud.createRegistrationIntent`, `cloud.confirmationPoll`, `cloud.manualRegister`, obtenção de client key Cloud, consentimento de registro Rocket.Chat e a tela de confirmação Cloud. O método `getSetupWizardParameters` agora retorna apenas settings locais. Os dados de organização já salvos são reaproveitados ao retomar o assistente.
+
+### 3. Presença e capacidades
+
+- O contrato `IPresence` continua com nove operações; `FansClubePresenceService` implementa as nove.
+- A contagem local passou de `Set` para `Map<connectionId, nodeId>`. Ao remover conexões perdidas de uma instância, o serviço também remove essas conexões do contador local e atualiza a presença dos usuários afetados.
+- A presença permanece single-process. Não há coordenação distribuída/multi-instância, nem teste funcional ou de carga nesta rodada.
+- A interface `IFansClubeCapabilities` e os métodos assíncronos `getCapabilities` e `hasCapability` permanecem alinhados no código. Typecheck ainda pendente.
+
+### 4. Referências Enterprise e Marketplace no cliente
+
+- Removida a importação relativa para `../../ee/lib/misc/Utilities` em `useAppActionButtons.ts`, que apontava para um diretório Enterprise já excluído. Os rótulos de ações de Apps Engine agora são resolvidos no namespace de tradução `app-<appId>`.
+- Removido o item de navegação Marketplace da barra principal e os componentes/hooks/testes específicos desse menu.
+- O entrypoint `client/main.ts` não registra rotas Marketplace. Arquivos históricos sob `client/views/marketplace` e alguns componentes de anúncios Cloud ainda permanecem na árvore, sem entrada ativa confirmada nesta auditoria; não declarar a limpeza física integral desses arquivos.
+
+### 5. Workflow, dependências e telemetria de CI
+
+- O workflow Docker FansClube agora executa `yarn install --immutable` com `YARN_ENABLE_IMMUTABLE_INSTALLS: 'true'`, impedindo que o build use um lockfile alterado durante a instalação.
+- O workflow continua executando build de pacotes, `yarn turbo run typecheck` e `yarn build:ci` antes da publicação da imagem.
+- Removidas as ações externas `catchpoint/workflow-telemetry-action` dos workflows `ci.yml`, `ci-test-e2e.yml` e `ci-test-unit.yml`.
+- Manifesto `apps/meteor/package.json`: sem dependência `@rocket.chat/license` ou os pacotes Enterprise removidos nesta frente.
+- `yarn.lock`: sem locators `workspace:ee/` ou referências aos pacotes Enterprise removidos nesta frente.
+- `turbo.json`: sem tarefa Enterprise/DDP streamer removida.
+- `docker-compose-ci.yml`: serviços de teste limitados ao monólito Rocket.Chat e Traefik; sem NATS ou containers Enterprise.
+
+### 6. Commits desta retomada
+
+| Commit | Alteração |
+|---|---|
+| `713e71d8e810c621c2949cfbfa2d0e0c158c3304` | Remove rotas Cloud/federação residuais, contratos REST e imports inválidos; bridge Cloud explícito sem token; corrige export vazio |
+| `88e65b083a062b7f4dbbecd3df2150001f8621b0` | Corrige contador de conexões perdidas e instala dependências com lockfile imutável |
+| `60fe27d3916cc69ab02bf42deed1f707bfd65dc3` | Remove telemetria Catchpoint dos workflows de CI |
+| `7628ca5c11d8d8045225cb81e139dd2b38ad2644` | Converte o Setup Wizard para fluxo exclusivamente local, sem registro Cloud |
+| `e310e62b5feeed56bc1d6553b27472ceec0ee81b` | Remove import Enterprise quebrado e menu Marketplace da navegação |
+| `ea4bf857436370c0357997786a40a0ee5ddf936c` | Desativa o bridge de chaves de federação do Apps Engine e remove slash command legado |
+
+### 7. Estado de validação
+
+- Alterações acima publicadas na branch oficial.
+- Manifesto, lockfile, build graph, compose de CI e workflow Docker inspecionados estaticamente.
+- Último build Docker bem-sucedido ainda é o Workflow #9, SHA `2108c350257fb775b64914b36450b4e3d0581ab6`. Não existe build validado para o HEAD desta V57.
+- Não foram executados TypeScript/typecheck, testes unitários, testes E2E, build Docker, publicação de imagem ou deploy após estas correções.
+- Code Scanning teve falhas em execuções anteriores; não confundir com falha de build Docker.
+- A pasta `apps/meteor/app/license/client` permanece somente como shim local para compatibilidade e delega ao serviço de capabilities FansClube; não importa `@rocket.chat/license`.
+- Não foi feita auditoria integral de todos os arquivos históricos Marketplace/Cloud nem auditoria dinâmica de rede. Esses itens continuam pendentes antes de declarar limpeza total.
+
+**Próxima ação:** executar manualmente o workflow **FansClube - Build Docker Image**, branch `fansclube-historical-import-7.0.4`. O workflow não tem inputs. A instalação é imutável e o pipeline executa typecheck e build Meteor antes de publicar a imagem. Após o resultado, inspecionar o artefato `fansclube-lockfile-diff` e os logs de typecheck/build. Não fazer deploy automaticamente; primeiro executar testes funcionais de presença, setup local, Apps Engine e chat. Nenhuma alteração de produção está autorizada por este registro.
