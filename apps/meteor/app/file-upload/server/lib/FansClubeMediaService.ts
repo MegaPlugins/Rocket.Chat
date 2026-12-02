@@ -14,6 +14,11 @@ import { FansClubeStorageManagement } from './FansClubeStorageManagement';
 
 export const externalStore = 'FansClubeExternal:Uploads';
 
+function pilotEnabledForRoom(roomId: string): boolean {
+	const allowedRoomId = process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT_ROOM_ID?.trim();
+	return process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT === 'true' && !!allowedRoomId && allowedRoomId === roomId;
+}
+
 async function authorize(userId: string, roomId: string, write: boolean): Promise<void> {
 	const user = await Users.findOneById(userId);
 	if (!user?.active || !user.username || user.type !== 'user' ||
@@ -42,13 +47,13 @@ export class FansClubeMediaService {
 		// Native upload is allowed only when this room has no explicit external-storage binding.
 		// A configured room must never silently fall back when the pilot is disabled or misconfigured.
 		if (!(await manager.hasRoomStorageBinding(roomId))) return { eligible: false };
-		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') throw new Error('External media pilot disabled for configured room');
+		if (!pilotEnabledForRoom(roomId)) throw new Error('External media pilot disabled for configured room');
 		await manager.resolveRoomStorage(roomId);
 		return { eligible: true };
 	}
 	static async begin(userId: string, roomId: string, name: string, type: string, bytes: number) {
 		// Fail closed until byte-level moderation and native upload hooks are homologated.
-		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') throw new Error('External media pilot disabled');
+		if (!pilotEnabledForRoom(roomId)) throw new Error('External media pilot disabled');
 		await validate({ userId, roomId, name, type, bytes });
 		const manager = FansClubeStorageManagement.fromMountedSecrets();
 		const { ownerId, storageId, storage } = await manager.resolveRoomStorage(roomId);
