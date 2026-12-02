@@ -25,9 +25,10 @@ async function authorize(userId: string, roomId: string, write: boolean): Promis
 
 async function validate(record: Pick<MediaUploadRecord, 'roomId' | 'userId' | 'name' | 'type' | 'bytes'>) {
 	await authorize(record.userId, record.roomId, true);
-	// Restrict the pilot to MP4; native images and encrypted rooms remain unchanged.
-	if (record.type !== 'video/mp4' || !Number.isSafeInteger(record.bytes) || record.bytes < 1 || record.bytes > 100 * 1024 * 1024 ||
-		!record.name || record.name.length > 200 || /[\x00-\x1f\x7f/\\]/.test(record.name)) throw new Error('Unsupported media');
+	// Support every file type accepted by Rocket.Chat's configured upload policy.
+	// Keep a bounded transfer size; the limit is not a media-type restriction.
+	if (!/^[\w.+-]+\/[\w.+-]+$/.test(record.type) || !Number.isSafeInteger(record.bytes) || record.bytes < 1 || record.bytes > 100 * 1024 * 1024 ||
+		!record.name || record.name.length > 200 || /[\x00-\x1f\x7f/\\]/.test(record.name)) throw new Error('Unsupported file');
 	if (settings.get('Message_Attachments_Strip_Exif')) throw new Error('Direct upload unavailable while EXIF processing is enabled');
 }
 
@@ -65,14 +66,12 @@ export class FansClubeMediaService {
 			await storage.finalizeStagedUpload(roomId, uploadId, record.finalId, record.type, record.bytes);
 			await authorize(userId, roomId, true);
 			const content = await storage.readFinalContent(roomId, record.finalId, record.type, record.bytes);
-			// Conservative ISO BMFF signature gate, not a decoder or malware scanner.
-			if (content.length < 16 || content.toString('ascii', 4, 8) !== 'ftyp' ||
-				content.readUInt32BE(0) < 16 || content.readUInt32BE(0) > content.length) throw new Error('Unsupported MP4 content');
 			if (!(await FileUpload.validateFileUpload({ _id: record.finalId, rid: roomId, userId, name: record.name, type: record.type, size: record.bytes }, content))) throw new Error('Media upload denied');
 			const path = FileUpload.getPath(record.finalId + '/' + encodeURIComponent(record.name));
 			const file: IUpload = {
 				_id: record.finalId, rid: roomId, userId, name: record.name, type: record.type, size: record.bytes,
-				store: externalStore, path, url: path, complete: true, uploading: false, progress: 1, typeGroup: 'video', uploadedAt: new Date(),
+				store: externalStore, path, url: path, complete: true, uploading: false, progress: 1,
+				typeGroup: record.type.startsWith('image/') ? 'image' : record.type.startsWith('video/') ? 'video' : 'file', uploadedAt: new Date(),
 			};
 			await Uploads.insertOne(file);
 			const ref = { _id: file._id, name: record.name, type: record.type, size: record.bytes, format: '' };
