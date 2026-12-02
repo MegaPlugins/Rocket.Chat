@@ -27,8 +27,6 @@ on:
       gh-docker-tag:
         required: true
         type: string
-      enterprise-license:
-        type: string
       transporter:
         type: string
       mongodb-version:
@@ -176,12 +174,6 @@ jobs:
             exit 1
           fi
 
-      - name: Prepare code coverage directory
-        if: inputs.release == 'ee'
-        run: |
-          mkdir -p /tmp/coverage
-          chmod 777 /tmp/coverage
-
       - name: Start containers for CE
         if: inputs.release == 'ce'
         env:
@@ -189,18 +181,6 @@ jobs:
         run: |
           # when we are testing CE, we only need to start the rocketchat container
           docker compose -f docker-compose-ci.yml up -d rocketchat
-
-      - name: Start containers for EE
-        if: inputs.release == 'ee'
-        env:
-          MONGO_URL: 'mongodb://host.docker.internal:27017/rocketchat?replicaSet=rs0&directConnection=true'
-          ENTERPRISE_LICENSE: ${{ inputs.enterprise-license }}
-          TRANSPORTER: ${{ inputs.transporter }}
-          COVERAGE_DIR: '/tmp/coverage'
-          COVERAGE_REPORTER: 'lcov'
-          DISABLE_DB_WATCHERS: ${{ inputs.db-watcher-disabled }}
-        run: |
-          docker compose -f docker-compose-ci.yml up -d
 
       - name: Cache Playwright binaries
         if: inputs.type == 'ui'
@@ -225,17 +205,6 @@ jobs:
           timeout: 60000
           interval: 1000
 
-      - name: Wait services to start up
-        if: inputs.release == 'ee'
-        run: |
-          docker ps
-
-          until echo "$(docker compose -f docker-compose-ci.yml logs ddp-streamer-service)" | grep -q "NetworkBroker started successfully"; do
-            echo "Waiting 'ddp-streamer' to start up"
-            ((c++)) && ((c==10)) && docker compose -f docker-compose-ci.yml logs ddp-streamer-service && exit 1
-            sleep 10
-          done;
-
       - name: Remove unused Docker images
         run: docker system prune -af
       - name: E2E Test API
@@ -243,9 +212,6 @@ jobs:
         working-directory: ./apps/meteor
         env:
           WEBHOOK_TEST_URL: 'http://host.docker.internal:10000'
-          IS_EE: ${{ inputs.release == 'ee' && 'true' || '' }}
-          COVERAGE_DIR: '/tmp/coverage'
-          COVERAGE_REPORTER: 'lcovonly'
         run: |
           for i in $(seq 1 2); do
             npm run testapi && s=0 && break || s=$?
@@ -275,7 +241,6 @@ jobs:
         if: inputs.type == 'ui'
         env:
           E2E_COVERAGE: ${{ inputs.release == 'ee' && 'true' || '' }}
-          IS_EE: ${{ inputs.release == 'ee' && 'true' || '' }}
           REPORTER_ROCKETCHAT_API_KEY: ${{ secrets.REPORTER_ROCKETCHAT_API_KEY }}
           REPORTER_ROCKETCHAT_URL: ${{ secrets.REPORTER_ROCKETCHAT_URL }}
           REPORTER_JIRA_ROCKETCHAT_API_KEY: ${{ secrets.REPORTER_JIRA_ROCKETCHAT_API_KEY }}
@@ -307,41 +272,3 @@ jobs:
       - name: Show server logs if E2E test failed
         if: failure()
         run: docker compose -f docker-compose-ci.yml logs rocketchat
-
-      - name: Extract e2e:ee:coverage
-        if: inputs.type == 'ui' && inputs.release == 'ee'
-        working-directory: ./apps/meteor
-        run: yarn test:e2e:nyc
-
-      - uses: codecov/codecov-action@v3
-        if: inputs.type == 'ui' && inputs.release == 'ee'
-        with:
-          directory: ./apps/meteor
-          flags: e2e
-          verbose: true
-          token: ${{ secrets.CODECOV_TOKEN }}
-
-      - uses: codecov/codecov-action@v3
-        if: inputs.type == 'api' && inputs.release == 'ee'
-        with:
-          directory: /tmp/coverage
-          working-directory: .
-          flags: e2e-api
-          verbose: true
-          token: ${{ secrets.CODECOV_TOKEN }}
-
-      - name: Store e2e-api-ee-coverage
-        if: inputs.type == 'api' && inputs.release == 'ee'
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-api-ee-coverage-${{ matrix.mongodb-version }}-${{ matrix.shard }}
-          path: /tmp/coverage
-          include-hidden-files: true
-
-      - name: Store e2e-ee-coverage
-        if: inputs.type == 'ui' && inputs.release == 'ee'
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-ee-coverage-${{ matrix.mongodb-version }}-${{ matrix.shard }}
-          path: ./apps/meteor/coverage*
-          include-hidden-files: true
