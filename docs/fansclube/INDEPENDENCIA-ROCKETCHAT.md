@@ -292,7 +292,7 @@ O assistente de primeiro acesso foi reduzido para duas etapas locais: criação 
 
 ---
 
-## Registro de execução V58 — 02/12/2026
+## Registro complementar de execução V57 — 02/12/2026
 
 **HEAD de código anterior:** `5a2b0f5166356959dba82622a7d5470bfbd35370`.  
 **HEAD após limpeza de cliente:** `37a03ca5b4ca774bb74cab9de75da1d375d0c91a`.  
