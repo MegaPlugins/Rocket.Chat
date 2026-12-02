@@ -33,13 +33,10 @@ import { readSecondaryPreferred } from '../../../../server/database/readSecondar
 import { isRunningMs } from '../../../../server/lib/isRunningMs';
 import { getControl } from '../../../../server/lib/migrations';
 import { getSettingsStatistics } from '../../../../server/lib/statistics/getSettingsStatistics';
-import { getMatrixFederationStatistics } from '../../../../server/services/federation/infrastructure/rocket-chat/adapters/Statistics';
-import { getStatistics as federationGetStatistics } from '../../../federation/server/functions/dashboard';
 import { settings } from '../../../settings/server';
 import { Info } from '../../../utils/rocketchat.info';
 import { getMongoInfo } from '../../../utils/server/functions/getMongoInfo';
 import { getAppsStatistics } from './getAppsStatistics';
-import { getStatistics as getEnterpriseStatistics } from './getEEStatistics';
 import { getImporterStatistics } from './getImporterStatistics';
 import { getServicesStatistics } from './getServicesStatistics';
 
@@ -354,13 +351,6 @@ export const statistics = {
 			statistics.totalDirectMessages +
 			statistics.totalLivechatMessages;
 
-		// Federation statistics
-		statsPms.push(
-			federationGetStatistics().then((federationOverviewData) => {
-				statistics.federatedServers = federationOverviewData.numberOfServers;
-				statistics.federatedUsers = federationOverviewData.numberOfFederatedUsers;
-			}),
-		);
 
 		statistics.lastLogin = (await Users.getLastLogin())?.toString() || '';
 		statistics.lastMessageSentAt = await Messages.getLastTimestamp();
@@ -526,12 +516,6 @@ export const statistics = {
 		);
 
 		statsPms.push(
-			getEnterpriseStatistics().then((result) => {
-				statistics.enterprise = result;
-			}),
-		);
-
-		statsPms.push(
 			Team.getStatistics().then((result) => {
 				statistics.teams = result;
 			}),
@@ -607,8 +591,6 @@ export const statistics = {
 
 		const peak = await Statistics.findMonthlyPeakConnections();
 		statistics.maxMonthlyPeakConnections = Math.max(statistics.dailyPeakConnections, peak?.dailyPeakConnections || 0);
-
-		statistics.matrixFederation = await getMatrixFederationStatistics();
 
 		// Omnichannel call stats
 		statistics.webRTCEnabled = settings.get('WebRTC_Enabled');
