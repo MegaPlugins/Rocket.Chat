@@ -51,9 +51,9 @@ export type FansClubeEndpoints = {
 };
 
 /**
- * Legacy Community endpoint contracts still used by the existing admin and
- * Omnichannel clients. These declarations describe existing server routes;
- * they do not register new routes or restore Enterprise services.
+ * Compile-time compatibility contracts for legacy client/test source files.
+ * They do not register server routes. Enterprise-only Business Unit endpoints
+ * remain disabled in this distribution.
  */
 export type LegacyCommunityEndpoints = {
 	'/v1/roles.create': {
