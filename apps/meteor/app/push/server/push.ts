@@ -1,6 +1,5 @@
-import type { IAppsTokens, RequiredField, Optional, IPushNotificationConfig } from '@rocket.chat/core-typings';
+import type { IAppsTokens, RequiredField, IPushNotificationConfig } from '@rocket.chat/core-typings';
 import { AppsTokens } from '@rocket.chat/models';
-import { serverFetch as fetch } from '@rocket.chat/server-fetch';
 import { pick } from '@rocket.chat/tools';
 import Ajv from 'ajv';
 import { JWT } from 'google-auth-library';
@@ -76,51 +75,6 @@ export const FCMCredentialsValidationSchema = {
 
 export const isFCMCredentials = ajv.compile<FCMCredentials>(FCMCredentialsValidationSchema);
 
-// This type must match the type defined in the push gateway
-type GatewayNotification = {
-	uniqueId: string;
-	from: string;
-	title: string;
-	text: string;
-	badge?: number;
-	sound?: string;
-	notId?: number;
-	contentAvailable?: 1 | 0;
-	forceStart?: number;
-	topic?: string;
-	apn?: {
-		from?: string;
-		title?: string;
-		text?: string;
-		badge?: number;
-		sound?: string;
-		notId?: number;
-		category?: string;
-	};
-	gcm?: {
-		from?: string;
-		title?: string;
-		text?: string;
-		image?: string;
-		style?: string;
-		summaryText?: string;
-		picture?: string;
-		badge?: number;
-		sound?: string;
-		notId?: number;
-		actions?: any[];
-	};
-	query?: {
-		userId: any;
-	};
-	token?: IAppsTokens['token'];
-	tokens?: IAppsTokens['token'][];
-	payload?: Record<string, any>;
-	delayUntil?: Date;
-	createdAt: Date;
-	createdBy?: string;
-};
-
 export type NativeNotificationParameters = {
 	userTokens: string | string[];
 	notification: PendingPushNotification;
@@ -174,12 +128,6 @@ class PushClass {
 
 	private removeToken(token: IAppsTokens['token']): void {
 		void AppsTokens.deleteOne({ token });
-	}
-
-	private shouldUseGateway(): boolean {
-		// FansClube never relays device tokens or notification payloads through Rocket.Chat Cloud.
-		// Native APNs/FCM delivery remains available when configured by the operator.
-		return false;
 	}
 
 	private async sendNotificationNative(
@@ -269,105 +217,6 @@ class PushClass {
 		}
 	}
 
-	private async sendGatewayPush(
-		gateway: string,
-		service: 'apn' | 'gcm',
-		token: string,
-		notification: Optional<GatewayNotification, 'uniqueId'>,
-		tries = 0,
-	): Promise<void> {
-		notification.uniqueId = this.options.uniqueId;
-
-		const options = {
-			method: 'POST',
-			body: {
-				token,
-				options: notification,
-			},
-			...(token && this.options.getAuthorization && { headers: { Authorization: await this.options.getAuthorization() } }),
-		};
-
-		const result = await fetch(`${gateway}/push/${service}/send`, options);
-		const response = await result.text();
-
-		if (result.status === 406) {
-			logger.info('removing push token', token);
-			await AppsTokens.deleteMany({
-				$or: [
-					{
-						'token.apn': token,
-					},
-					{
-						'token.gcm': token,
-					},
-				],
-			});
-			return;
-		}
-
-		if (result.status === 422) {
-			logger.info('gateway rejected push notification. not retrying.', response);
-			return;
-		}
-
-		if (result.status === 401) {
-			logger.warn('Error sending push to gateway (not authorized)', response);
-			return;
-		}
-
-		if (result.ok) {
-			return;
-		}
-
-		logger.error({ msg: `Error sending push to gateway (${tries} try) ->`, err: response });
-
-		if (tries <= 4) {
-			// [1, 2, 4, 8, 16] minutes (total 31)
-			const ms = 60000 * Math.pow(2, tries);
-
-			logger.log('Trying sending push to gateway again in', ms, 'milliseconds');
-
-			setTimeout(() => this.sendGatewayPush(gateway, service, token, notification, tries + 1), ms);
-		}
-	}
-
-	private getGatewayNotificationData(notification: PendingPushNotification): Omit<GatewayNotification, 'uniqueId'> {
-		// Gateway currently accepts every attribute from the PendingPushNotification type, except for the priority
-		// If new attributes are added to the PendingPushNotification type, they'll need to be removed here as well.
-		const { priority: _priority, ...notifData } = notification;
-
-		return {
-			...notifData,
-		};
-	}
-
-	private async sendNotificationGateway(
-		app: IAppsTokens,
-		notification: PendingPushNotification,
-		countApn: string[],
-		countGcm: string[],
-	): Promise<void> {
-		if (!this.options.gateways) {
-			return;
-		}
-
-		const gatewayNotification = this.getGatewayNotificationData(notification);
-
-		for (const gateway of this.options.gateways) {
-			logger.debug('send to token', app.token);
-
-			if ('apn' in app.token && app.token.apn) {
-				countApn.push(app._id);
-				return this.sendGatewayPush(gateway, 'apn', app.token.apn, { topic: app.appName, ...gatewayNotification });
-			}
-
-			if ('gcm' in app.token && app.token.gcm) {
-				countGcm.push(app._id);
-				return this.sendGatewayPush(gateway, 'gcm', app.token.gcm, gatewayNotification);
-			}
-		}
-	}
-
 	private async sendNotification(notification: PendingPushNotification): Promise<{ apn: string[]; gcm: string[] }> {
 		logger.debug('Sending notification', notification);
 
@@ -395,11 +244,6 @@ class PushClass {
 
 		for await (const app of appTokens) {
 			logger.debug('send to token', app.token);
-
-			if (this.shouldUseGateway()) {
-				await this.sendNotificationGateway(app, notification, countApn, countGcm);
-				continue;
-			}
 
 			await this.sendNotificationNative(app, notification, countApn, countGcm);
 		}
@@ -474,7 +318,7 @@ class PushClass {
 	public async send(options: IPushNotificationConfig) {
 		const notification: PendingPushNotification = {
 			createdAt: new Date(),
-			// createdBy is no longer used, but the gateway still expects it
+			// Retained for compatibility with the local notification record schema
 			createdBy: '<SERVER>',
 			sent: false,
 			sending: 0,
