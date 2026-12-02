@@ -5,9 +5,10 @@ import { router } from '../providers/RouterProvider';
 import MainLayout from '../views/root/MainLayout';
 import { appLayout } from './appLayout';
 
-type GroupName = 'omnichannel' | 'marketplace' | 'account' | 'admin';
+type GroupName = 'omnichannel' | 'account' | 'admin';
 
-type GroupPrefix<TGroupName extends GroupName> = IRouterPaths[`${TGroupName}-index`]['pattern'];
+type GroupIndexRoute<TGroupName extends GroupName> = Extract<`${TGroupName}-index`, keyof IRouterPaths>;
+type GroupPrefix<TGroupName extends GroupName> = IRouterPaths[GroupIndexRoute<TGroupName>]['pattern'];
 
 type RouteNamesOf<TGroupName extends GroupName> = (
 	| keyof {
@@ -15,7 +16,7 @@ type RouteNamesOf<TGroupName extends GroupName> = (
 				? TRouteName
 				: never]: never;
 	  }
-	| `${GroupName}-index`
+	| `${TGroupName}-index`
 ) &
 	RouteName;
 
