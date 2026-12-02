@@ -16,29 +16,11 @@ export const {
 		permissionGranted: (): boolean => hasPermission('view-statistics'),
 	},
 	{
-		href: '/admin/subscription',
-		i18nLabel: 'Subscription',
-		icon: 'card',
-		permissionGranted: (): boolean => hasPermission('manage-cloud'),
-	},
-	{
-		href: '/admin/engagement/users',
-		i18nLabel: 'Engagement',
-		icon: 'dashboard',
-		permissionGranted: (): boolean => hasPermission('view-engagement-dashboard'),
-	},
-	{
 		href: '/admin/moderation',
 		i18nLabel: 'Moderation',
 		icon: 'shield-alt',
 		tag: 'Beta',
 		permissionGranted: (): boolean => hasPermission('view-moderation-console'),
-	},
-	{
-		href: '/admin/federation',
-		i18nLabel: 'Federation',
-		icon: 'discover',
-		permissionGranted: (): boolean => hasPermission('view-federation-data'),
 	},
 	{
 		href: '/admin/rooms',
@@ -69,12 +51,6 @@ export const {
 		i18nLabel: 'Permissions',
 		icon: 'user-lock',
 		permissionGranted: (): boolean => hasAtLeastOnePermission(['access-permissions', 'access-setting-permissions']),
-	},
-	{
-		href: '/admin/device-management',
-		i18nLabel: 'Device_Management',
-		icon: 'mobile',
-		permissionGranted: (): boolean => hasPermission('view-device-management'),
 	},
 	{
 		href: '/admin/email-inboxes',
