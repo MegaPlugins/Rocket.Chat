@@ -32,11 +32,7 @@ export class Authorization extends ServiceClass implements IAuthorization {
 		};
 
 		this.onEvent('watch.roles', clearCache);
-		this.onEvent('permission.changed', clearCache);
-		this.onEvent('authorization.guestPermissions', (permissions: string[]) => {
-			AuthorizationUtils.addRolePermissionWhiteList('guest', permissions);
-		});
-	}
+		this.onEvent('permission.changed', clearCache);	}
 
 
 	async hasAllPermission(userId: string, permissions: string[], scope?: string): Promise<boolean> {
