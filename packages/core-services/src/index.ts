@@ -8,10 +8,7 @@ import type { IAuthorizationLivechat } from './types/IAuthorizationLivechat';
 import type { IAuthorizationVoip } from './types/IAuthorizationVoip';
 import type { IBannerService } from './types/IBannerService';
 import type { ICalendarService } from './types/ICalendarService';
-import type { IDeviceManagementService } from './types/IDeviceManagementService';
 import type { IFansClubeCapabilities } from './types/IFansClubeCapabilities';
-import type { IEnterpriseSettings } from './types/IEnterpriseSettings';
-import type { IFederationService, IFederationServiceEE } from './types/IFederationService';
 import type { IImportService } from './types/IImportService';
 import type { ILDAPService } from './types/ILDAPService';
 import type { IMediaService, ResizeResult } from './types/IMediaService';
@@ -20,14 +17,11 @@ import type { IMessageService } from './types/IMessageService';
 import type { IMeteor, AutoUpdateRecord } from './types/IMeteor';
 import type { INPSService, NPSCreatePayload, NPSVotePayload } from './types/INPSService';
 import type { IOmnichannelAnalyticsService } from './types/IOmnichannelAnalyticsService';
-import type { IOmnichannelEEService } from './types/IOmnichannelEEService';
 import type { IOmnichannelIntegrationService } from './types/IOmnichannelIntegrationService';
 import type { IOmnichannelService } from './types/IOmnichannelService';
-import type { IOmnichannelTranscriptService } from './types/IOmnichannelTranscriptService';
 import type { IOmnichannelVoipService, FindVoipRoomsParams } from './types/IOmnichannelVoipService';
 import type { IPresence } from './types/IPresence';
 import type { IPushService } from './types/IPushService';
-import type { IQueueWorkerService, HealthAggResult } from './types/IQueueWorkerService';
 import type { IRoomService, ICreateRoomParams, ISubscriptionExtraData } from './types/IRoomService';
 import type { ISAUMonitorService } from './types/ISAUMonitorService';
 import type { ISettingsService } from './types/ISettingsService';
@@ -63,8 +57,6 @@ export { IServiceContext, ServiceClass, IServiceClass, ServiceClassInternal } fr
 
 export {
 	IFederationService,
-	IFederationServiceEE,
-	IFederationJoinExternalPublicRoomInput,
 	FederationConfigurationStatus,
 } from './types/IFederationService';
 
@@ -91,8 +83,6 @@ export {
 	IAuthorizationVoip,
 	IBannerService,
 	ICreateRoomParams,
-	IDeviceManagementService,
-	IEnterpriseSettings,
 	ILDAPService,
 	IFansClubeCapabilities,
 	IListRoomsFilter,
@@ -135,13 +125,9 @@ export {
 	IUploadFileParams,
 	IUploadService,
 	ICalendarService,
-	IOmnichannelTranscriptService,
-	IQueueWorkerService,
-	HealthAggResult,
 	ITranslationService,
 	IMessageService,
 	ISettingsService,
-	IOmnichannelEEService,
 	IOmnichannelIntegrationService,
 	IImportService,
 	IOmnichannelAnalyticsService,
@@ -174,24 +160,18 @@ export const LivechatVoip = proxifyWithWait<IOmnichannelVoipService>('omnichanne
 export const Analytics = proxifyWithWait<IAnalyticsService>('analytics');
 export const LDAP = proxifyWithWait<ILDAPService>('ldap');
 export const SAUMonitor = proxifyWithWait<ISAUMonitorService>('sau-monitor');
-export const DeviceManagement = proxifyWithWait<IDeviceManagementService>('device-management');
 export const VideoConf = proxifyWithWait<IVideoConfService>('video-conference');
 export const Upload = proxifyWithWait<IUploadService>('upload');
 export const Calendar = proxifyWithWait<ICalendarService>('calendar');
-export const QueueWorker = proxifyWithWait<IQueueWorkerService>('queue-worker');
-export const OmnichannelTranscript = proxifyWithWait<IOmnichannelTranscriptService>('omnichannel-transcript');
 export const Message = proxifyWithWait<IMessageService>('message');
 export const Translation = proxifyWithWait<ITranslationService>('translation');
 export const Settings = proxifyWithWait<ISettingsService>('settings');
 export const OmnichannelIntegration = proxifyWithWait<IOmnichannelIntegrationService>('omnichannel-integration');
 export const Federation = proxifyWithWait<IFederationService>('federation');
-export const FederationEE = proxifyWithWait<IFederationServiceEE>('federation-enterprise');
 export const Omnichannel = proxifyWithWait<IOmnichannelService>('omnichannel');
-export const OmnichannelEEService = proxifyWithWait<IOmnichannelEEService>('omnichannel-ee');
 export const Import = proxifyWithWait<IImportService>('import');
 export const OmnichannelAnalytics = proxifyWithWait<IOmnichannelAnalyticsService>('omnichannel-analytics');
 export const User = proxifyWithWait<IUserService>('user');
 
 // Calls without wait. Means that the service is optional and the result may be an error
 // of service/method not available
-export const EnterpriseSettings = proxify<IEnterpriseSettings>('ee-settings');
