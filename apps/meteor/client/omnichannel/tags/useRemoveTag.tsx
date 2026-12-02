@@ -1,3 +1,8 @@
+declare module '@rocket.chat/ddp-client' {
+	interface ServerMethods {
+		'livechat:removeTag'(tagId: string): Promise<void>;
+	}
+}
 import { useMutableCallback } from '@rocket.chat/fuselage-hooks';
 import { useSetModal, useToastMessageDispatch, useRouter, useMethod, useTranslation } from '@rocket.chat/ui-contexts';
 import { useQueryClient } from '@tanstack/react-query';
