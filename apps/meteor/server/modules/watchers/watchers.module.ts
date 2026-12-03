@@ -15,9 +15,7 @@ import type {
 	IEmailInbox,
 	IPbxEvent,
 	ILivechatInquiryRecord,
-	IRole,
-	ILivechatPriority,
-} from '@rocket.chat/core-typings';
+	IRole,} from '@rocket.chat/core-typings';
 import {
 	Subscriptions,
 	Messages,
@@ -33,9 +31,7 @@ import {
 	Integrations,
 	EmailInbox,
 	PbxEvents,
-	Permissions,
-	LivechatPriority,
-} from '@rocket.chat/models';
+	Permissions,} from '@rocket.chat/models';
 
 import { getMessageToBroadcast } from '../../../app/lib/server/lib/notifyListener';
 import { subscriptionFields, roomFields } from '../../../lib/publishFields';
