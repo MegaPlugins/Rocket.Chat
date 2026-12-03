@@ -1,0 +1,4 @@
+services:
+  rocketchat:
+    volumes:
+      - /opt/chat-biogratis/logs:/app/logs
