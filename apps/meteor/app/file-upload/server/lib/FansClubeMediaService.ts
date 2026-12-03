@@ -39,7 +39,7 @@ export class FansClubeMediaService {
 		await authorize(userId, roomId, true);
 		const manager = FansClubeStorageManagement.fromMountedSecrets();
 		// Native upload is allowed only when this room has no explicit external-storage binding.
-		// A configured room must never silently fall back when the pilot is disabled or misconfigured.
+		// A configured room must never silently fall back when its explicit storage binding is invalid.
 		if (!(await manager.hasRoomStorageBinding(roomId))) return { eligible: false };
 		// External storage is enabled by this room's explicit, owner-validated binding.
 		await manager.resolveRoomStorage(roomId);
