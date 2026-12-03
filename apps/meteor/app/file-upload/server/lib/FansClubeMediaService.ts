@@ -13,11 +13,6 @@ import { FansClubeStorageManagement } from './FansClubeStorageManagement';
 
 export const externalStore = 'FansClubeExternal:Uploads';
 
-function pilotEnabledForRoom(roomId: string): boolean {
-	const allowedRoomId = process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT_ROOM_ID?.trim();
-	return process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT === 'true' && !!allowedRoomId && allowedRoomId === roomId;
-}
-
 async function authorize(userId: string, roomId: string, write: boolean): Promise<void> {
 	const user = await Users.findOneById(userId);
 	if (!user?.active || !user.username || user.type !== 'user' ||
@@ -46,13 +41,12 @@ export class FansClubeMediaService {
 		// Native upload is allowed only when this room has no explicit external-storage binding.
 		// A configured room must never silently fall back when the pilot is disabled or misconfigured.
 		if (!(await manager.hasRoomStorageBinding(roomId))) return { eligible: false };
-		if (!pilotEnabledForRoom(roomId)) throw new Error('External media pilot disabled for configured room');
+		// External storage is enabled by this room's explicit, owner-validated binding.
 		await manager.resolveRoomStorage(roomId);
 		return { eligible: true };
 	}
 	static async begin(userId: string, roomId: string, name: string, type: string, bytes: number) {
-		// Fail closed until byte-level moderation and native upload hooks are homologated.
-		if (!pilotEnabledForRoom(roomId)) throw new Error('External media pilot disabled');
+		// Fail closed unless this room has an explicit, owner-validated external-storage binding.
 		await validate({ userId, roomId, name, type, bytes });
 		const manager = FansClubeStorageManagement.fromMountedSecrets();
 		const { ownerId, storageId, storage } = await manager.resolveRoomStorage(roomId);
@@ -71,12 +65,12 @@ export class FansClubeMediaService {
 			else if (prior.state !== 'published') throw new Error('Media unavailable');
 			return { messageId: prior.messageId };
 		}
-		if (process.env.FANSCLUBE_EXTERNAL_MEDIA_PILOT !== 'true') throw new Error('External media pilot disabled');
 		await validate(prior);
 		const manager = FansClubeStorageManagement.fromMountedSecrets();
-		const currentOwner = await manager.resolveRoomOwner(roomId);
-		if (currentOwner !== prior.ownerId) throw new Error('Media ownership changed');
-		const { storage } = await manager.resolveMediaStorage(prior.ownerId, prior.storageId);
+		const current = await manager.resolveRoomStorage(roomId);
+		if (current.ownerId !== prior.ownerId) throw new Error('Media ownership changed');
+		if (current.storageId !== prior.storageId) throw new Error('Room storage selection changed');
+		const { storage } = current;
 		const record = await FansClubeMediaJournal.claim(uploadId, userId, roomId);
 		if (!record) throw new Error('Upload already claimed or expired');
 		try {
