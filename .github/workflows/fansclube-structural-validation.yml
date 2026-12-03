@@ -78,7 +78,7 @@ jobs:
           test -f /tmp/dist/bundle/main.js
 
       - name: Upload compiled bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: fansclube-validated-bundle
           path: /tmp/dist/bundle
