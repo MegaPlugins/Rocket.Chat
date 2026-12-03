@@ -63,7 +63,7 @@ export class FansClubeObjectStorage {
 	async createStagedUploadUrl(roomId: string, uploadId: string, type: string, bytes: number): Promise<string> {
 		this.validate(type, bytes);
 		return this.client.getSignedUrlPromise('putObject', {
-			Bucket: this.bucket, Key: this.stagingKey(roomId, uploadId), ContentType: type, ContentLength: bytes, Expires: 300,
+			Bucket: this.bucket, Key: this.stagingKey(roomId, uploadId), ContentType: type, Expires: 300,
 		});
 	}
 
