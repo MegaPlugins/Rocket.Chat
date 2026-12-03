@@ -53,7 +53,7 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           yarn install --immutable --check-cache
-          TSC_PATH="$(node -p "require.resolve('typescript', { paths: ['./packages/patch-injection'] })")"
+          TSC_PATH="$(node -p "require.resolve('typescript/bin/tsc', { paths: ['./packages/patch-injection'] })")"
           echo "TypeScript compiler: $TSC_PATH"
           node --check "$TSC_PATH"
           node "$TSC_PATH" --version
