@@ -15,7 +15,6 @@ import {
 	EmailInbox,
 	PbxEvents,
 	Permissions,
-	LivechatPriority,
 } from '@rocket.chat/models';
 
 const { DBWATCHER_EXCLUDE_COLLECTIONS = '', DBWATCHER_ONLY_COLLECTIONS = '' } = process.env;
@@ -41,7 +40,7 @@ export function getWatchCollections(): string[] {
 		collections.push(PbxEvents.getCollectionName());
 		collections.push(Integrations.getCollectionName());
 		collections.push(Permissions.getCollectionName());
-		collections.push(LivechatPriority.getCollectionName());
+		// Livechat priorities are Enterprise-only; do not register them in Community.
 		collections.push(LoginServiceConfiguration.getCollectionName());
 		collections.push(EmailInbox.getCollectionName());
 		collections.push(IntegrationHistory.getCollectionName());
