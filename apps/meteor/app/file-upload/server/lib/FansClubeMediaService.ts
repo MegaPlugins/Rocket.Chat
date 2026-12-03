@@ -10,10 +10,13 @@ import { fileUploadIsValidContentType } from '../../../utils/server/restrictions
 import { FileUpload } from './FileUpload';
 import { FansClubeMediaJournal, type MediaUploadRecord } from './FansClubeMediaJournal';
 import { FansClubeStorageManagement } from './FansClubeStorageManagement';
+import { FansClubeMediaLogger } from './FansClubeMediaLogger';
 
 export const externalStore = 'FansClubeExternal:Uploads';
 
 async function authorize(userId: string, roomId: string, write: boolean): Promise<void> {
+	const startedAt = Date.now();
+	await FansClubeMediaLogger.write({ stage: 'AUTHORIZE_START', status: 'start', userId, roomId, details: { write } });
 	const user = await Users.findOneById(userId);
 	if (!user?.active || !user.username || user.type !== 'user' ||
 		!(await Subscriptions.findOneByRoomIdAndUserId(roomId, userId)) ||
@@ -22,6 +25,7 @@ async function authorize(userId: string, roomId: string, write: boolean): Promis
 		const room = await canSendMessageAsync(roomId, { uid: userId, username: user.username, type: user.type });
 		if (room.encrypted || room.t !== 'c') throw new Error('Unsupported media room');
 	}
+	await FansClubeMediaLogger.write({ stage: 'AUTHORIZE', status: 'success', userId, roomId, elapsedMs: Date.now() - startedAt, details: { write } });
 }
 
 async function validate(record: Pick<MediaUploadRecord, 'roomId' | 'userId' | 'name' | 'type' | 'bytes'>) {
@@ -36,27 +40,55 @@ async function validate(record: Pick<MediaUploadRecord, 'roomId' | 'userId' | 'n
 
 export class FansClubeMediaService {
 	static async eligibility(userId: string, roomId: string): Promise<{ eligible: boolean }> {
+		const operationId = FansClubeMediaLogger.operationId();
+		const startedAt = Date.now();
+		await FansClubeMediaLogger.write({ operationId, stage: 'ELIGIBILITY_START', status: 'start', userId, roomId });
+		try {
 		await authorize(userId, roomId, true);
 		const manager = FansClubeStorageManagement.fromMountedSecrets();
 		// Native upload is allowed only when this room has no explicit external-storage binding.
 		// A configured room must never silently fall back when its explicit storage binding is invalid.
-		if (!(await manager.hasRoomStorageBinding(roomId))) return { eligible: false };
+		if (!(await manager.hasRoomStorageBinding(roomId))) {
+			await FansClubeMediaLogger.write({ operationId, stage: 'ELIGIBILITY', status: 'skip', userId, roomId, elapsedMs: Date.now() - startedAt, details: { reason: 'no-room-storage-binding' } });
+			return { eligible: false };
+		}
 		// External storage is enabled by this room's explicit, owner-validated binding.
-		await manager.resolveRoomStorage(roomId);
+		const resolved = await manager.resolveRoomStorage(roomId);
+		await FansClubeMediaLogger.write({ operationId, stage: 'ELIGIBILITY', status: 'success', userId, roomId, elapsedMs: Date.now() - startedAt, details: { eligible: true, storageId: resolved.storageId } });
 		return { eligible: true };
+		} catch (error) {
+			await FansClubeMediaLogger.write({ operationId, stage: 'ELIGIBILITY', status: 'failure', userId, roomId, elapsedMs: Date.now() - startedAt, error });
+			throw error;
+		}
 	}
 	static async begin(userId: string, roomId: string, name: string, type: string, bytes: number) {
+		const operationId = FansClubeMediaLogger.operationId();
+		const startedAt = Date.now();
+		await FansClubeMediaLogger.write({ operationId, stage: 'BEGIN_START', status: 'start', userId, roomId, details: { mimeType: type, bytes } });
+		try {
 		// Fail closed unless this room has an explicit, owner-validated external-storage binding.
 		await validate({ userId, roomId, name, type, bytes });
 		const manager = FansClubeStorageManagement.fromMountedSecrets();
 		const { ownerId, storageId, storage } = await manager.resolveRoomStorage(roomId);
+		await FansClubeMediaLogger.write({ operationId, stage: 'STORAGE_RESOLVED', status: 'success', userId, roomId, details: { storageId, provider: 'external' } });
 		const record = await FansClubeMediaJournal.create({ userId, roomId, name, type, bytes, ownerId, storageId });
+		await FansClubeMediaLogger.write({ operationId, stage: 'JOURNAL_CREATED', status: 'success', userId, roomId, uploadId: record._id, details: { storageId } });
 		const url = await storage.createStagedUploadUrl(roomId, record._id, type, bytes);
+		await FansClubeMediaLogger.write({ operationId, stage: 'SIGNED_PUT_URL_CREATED', status: 'success', userId, roomId, uploadId: record._id, elapsedMs: Date.now() - startedAt });
 		return { uploadId: record._id, url, expiresIn: 300, headers: { 'Content-Type': type } };
+		} catch (error) {
+			await FansClubeMediaLogger.write({ operationId, stage: 'BEGIN', status: 'failure', userId, roomId, elapsedMs: Date.now() - startedAt, error });
+			throw error;
+		}
 	}
 
 	static async confirm(userId: string, roomId: string, uploadId: string, caption: string, metadata: { tmid?: string; description?: string; width?: number; height?: number } = {}) {
+		const operationId = uploadId;
+		const startedAt = Date.now();
+		await FansClubeMediaLogger.write({ operationId, stage: 'CONFIRM_START', status: 'start', userId, roomId, uploadId });
+		try {
 		await authorize(userId, roomId, true);
+		await FansClubeMediaLogger.write({ operationId, stage: 'CONFIRM_AUTHORIZED', status: 'success', userId, roomId, uploadId });
 		const prior = await FansClubeMediaJournal.find(uploadId, userId, roomId);
 		if (!prior) throw new Error('Upload unavailable');
 		const existing = await Messages.findOneById(prior.messageId);
@@ -74,7 +106,9 @@ export class FansClubeMediaService {
 		const record = await FansClubeMediaJournal.claim(uploadId, userId, roomId);
 		if (!record) throw new Error('Upload already claimed or expired');
 		try {
+			await FansClubeMediaLogger.write({ operationId, stage: 'R2_FINALIZE_START', status: 'start', userId, roomId, uploadId, fileId: record.finalId, details: { bytes: record.bytes, mimeType: record.type } });
 			await storage.finalizeStagedUpload(roomId, uploadId, record.finalId, record.type, record.bytes);
+			await FansClubeMediaLogger.write({ operationId, stage: 'R2_FINALIZE', status: 'success', userId, roomId, uploadId, fileId: record.finalId });
 			await authorize(userId, roomId, true);
 			const content = await storage.readFinalContent(roomId, record.finalId, record.type, record.bytes);
 			if (!(await FileUpload.validateFileUpload({ _id: record.finalId, rid: roomId, userId, name: record.name, type: record.type, size: record.bytes }, content))) throw new Error('Media upload denied');
@@ -85,6 +119,7 @@ export class FansClubeMediaService {
 				typeGroup: record.type.startsWith('image/') ? 'image' : record.type.startsWith('video/') ? 'video' : 'file', uploadedAt: new Date(),
 			};
 			await Uploads.insertOne(file);
+			await FansClubeMediaLogger.write({ operationId, stage: 'UPLOAD_RECORD_INSERTED', status: 'success', userId, roomId, uploadId, fileId: record.finalId });
 			const ref = { _id: file._id, name: record.name, type: record.type, size: record.bytes, format: '' };
 			const description = typeof metadata.description === 'string' ? metadata.description.slice(0, 1000) : undefined;
 			const attachment: Record<string, unknown> = {
@@ -106,6 +141,7 @@ export class FansClubeMediaService {
 			} else {
 				attachment.format = record.name.includes('.') ? record.name.split('.').pop() : '';
 			}
+			await FansClubeMediaLogger.write({ operationId, stage: 'MESSAGE_PUBLISH_START', status: 'start', userId, roomId, uploadId, fileId: record.finalId });
 			await executeSendMessage(userId, {
 				_id: record.messageId, rid: roomId, msg: caption, groupable: false, ...(metadata.tmid ? { tmid: metadata.tmid } : {}),
 				file: ref, files: [ref], attachments: [attachment as any],
@@ -113,12 +149,18 @@ export class FansClubeMediaService {
 			const message = await Messages.findOneById(record.messageId);
 			if (!message || message.rid !== roomId || message.u._id !== userId || message.file?._id !== record.finalId) throw new Error('Media message not published');
 			await FansClubeMediaJournal.publish(record);
+			await FansClubeMediaLogger.write({ operationId, stage: 'MESSAGE_PUBLISHED', status: 'success', userId, roomId, uploadId, fileId: record.finalId, elapsedMs: Date.now() - startedAt });
 			try { await storage.deleteStagedUpload(roomId, uploadId); } catch { /* durable cleanup still required */ }
 			return { messageId: record.messageId };
-		} catch {
+		} catch (error) {
+			await FansClubeMediaLogger.write({ operationId, stage: 'CONFIRM_FINALIZATION', status: 'failure', userId, roomId, uploadId, elapsedMs: Date.now() - startedAt, error });
 			// Do not retry an ambiguous copy or delete a potentially published file.
 			// Keep the durable claim for reconciliation by message ID.
 			throw new Error('Media finalization incomplete');
+		}
+		} catch (error) {
+			await FansClubeMediaLogger.write({ operationId, stage: 'CONFIRM', status: 'failure', userId, roomId, uploadId, elapsedMs: Date.now() - startedAt, error });
+			throw error;
 		}
 	}
 
