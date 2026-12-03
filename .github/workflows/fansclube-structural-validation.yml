@@ -20,16 +20,17 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: fansclube-historical-import-7.0.4
+          fetch-depth: 1
 
       - name: Verify source version
         run: |
           test "$(node -p "require('./package.json').version")" = "7.0.4"
           df -h
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '20.17.0'
 
@@ -46,17 +47,16 @@ jobs:
           curl --fail --silent --show-error --location https://install.meteor.com/?release=3.0.3 | sh
           echo "$HOME/.meteor" >> "$GITHUB_PATH"
 
-      - name: Refresh dependency lockfile
-        env:
-          YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: yarn install
-
-      - name: Verify immutable dependency installation
+      - name: Install and verify locked dependencies
         env:
           YARN_ENABLE_IMMUTABLE_INSTALLS: 'true'
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: yarn install --immutable
+        run: |
+          yarn install --immutable --check-cache
+          TSC_PATH="$(node -p "require.resolve('typescript', { paths: ['./packages/patch-injection'] })")"
+          echo "TypeScript compiler: $TSC_PATH"
+          node --check "$TSC_PATH"
+          node "$TSC_PATH" --version
 
       - name: Build workspace packages
         env:
