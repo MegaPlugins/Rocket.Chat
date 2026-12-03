@@ -15,7 +15,8 @@ import type {
 	IEmailInbox,
 	IPbxEvent,
 	ILivechatInquiryRecord,
-	IRole,} from '@rocket.chat/core-typings';
+	IRole,
+} from '@rocket.chat/core-typings';
 import {
 	Subscriptions,
 	Messages,
@@ -31,7 +32,8 @@ import {
 	Integrations,
 	EmailInbox,
 	PbxEvents,
-	Permissions,} from '@rocket.chat/models';
+	Permissions,
+} from '@rocket.chat/models';
 
 import { getMessageToBroadcast } from '../../../app/lib/server/lib/notifyListener';
 import { subscriptionFields, roomFields } from '../../../lib/publishFields';
@@ -419,16 +421,7 @@ export function initWatchers(watcher: DatabaseWatcher, broadcast: BroadcastCallb
 		}
 	});
 
-	watcher.on<ILivechatPriority>(LivechatPriority.getCollectionName(), async ({ clientAction, id, diff }) => {
-		if (clientAction !== 'updated' || !diff || !('name' in diff)) {
-			// For now, we don't support this actions from happening
-			return;
-		}
-
-		// This solves the problem of broadcasting, since now, watcher is the one in charge of doing it.
-		// What i don't like is the idea of giving more responsibilities to watcher, even when this works
-		void broadcast('watch.priorities', { clientAction, id, diff });
-	});
+	// Livechat priorities are Enterprise-only; the community build does not register this model.
 
 	watcherStarted = true;
 }
