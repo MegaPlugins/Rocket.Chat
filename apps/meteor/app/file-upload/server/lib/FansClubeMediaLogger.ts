@@ -42,7 +42,6 @@ export class FansClubeMediaLogger {
 			...context,
 			...(context.error === undefined ? {} : { error: safeError(context.error) }),
 		};
-		delete (entry as Partial<MediaLogContext>).error;
 		try {
 			await appendFile(LOG_PATH, `${JSON.stringify(entry)}\\n`, { encoding: 'utf8', mode: 0o600 });
 		} catch (error) {
