@@ -1,0 +1,5 @@
+services:
+  rocketchat:
+    image: ghcr.io/megaplugins/rocket.chat:7.0.4-fansclube-294dde67f6a30f6a35ca86bc29f0abb1379748e2
+    volumes:
+      - /opt/chat-biogratis/logs:/app/logs
