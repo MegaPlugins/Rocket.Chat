@@ -80,13 +80,23 @@ export class FansClubeObjectStorage {
 		if (uploadId === finalId || !this.client.copyObject) throw new Error('Invalid finalization');
 		const source = this.stagingKey(roomId, uploadId);
 		const target = this.key(roomId, finalId);
-		const metadata = await this.client.headObject({ Bucket: this.bucket, Key: source }).promise();
-		if (metadata.ContentLength !== bytes || metadata.ContentType !== type || !metadata.ETag) {
-			throw new Error('Staged object metadata mismatch');
+		let metadata: ObjectMetadata;
+		try {
+			metadata = await this.client.headObject({ Bucket: this.bucket, Key: source }).promise();
+		} catch (error) {
+			const detail = error && typeof error === 'object' ? error as Record<string, unknown> : {};
+			throw new Error(`Staged object HEAD failed: ${String(detail.code ?? detail.statusCode ?? detail.message ?? 'unknown error').slice(0, 160)}`);
+		}
+		const failedChecks: string[] = [];
+		if (metadata.ContentLength !== bytes) failedChecks.push('contentLength');
+		if (metadata.ContentType !== type) failedChecks.push('contentType');
+		if (typeof metadata.ETag !== 'string' || !metadata.ETag.trim()) failedChecks.push('etag');
+		if (failedChecks.length) {
+			throw new Error(`Staged object metadata mismatch: failedChecks=${failedChecks.join(',')}; expectedBytes=${bytes}; actualBytes=${String(metadata.ContentLength)}; expectedContentType=${type}; actualContentType=${String(metadata.ContentType)}; etagPresent=${Boolean(metadata.ETag)}`);
 		}
 		await this.client.copyObject({
 			Bucket: this.bucket, Key: target, CopySource: [this.bucket, ...source.split('/')].map(encodeURIComponent).join('/'),
-			CopySourceIfMatch: metadata.ETag, MetadataDirective: 'COPY',
+			CopySourceIfMatch: metadata.ETag!, MetadataDirective: 'COPY',
 		}).promise();
 		return this.confirmUpload(roomId, finalId, type, bytes);
 	}
@@ -106,10 +116,10 @@ export class FansClubeObjectStorage {
 	}
 
 	async createDownloadUrl(roomId: string, objectId: string, filename = 'file', forceDownload = false): Promise<string> {
-		const safeName = filename.replace(/[\\"\r\n]/g, '_').slice(0, 200) || 'file';
+		const safeName = filename.replace(/[\\\"\\r\\n]/g, '_').slice(0, 200) || 'file';
 		return this.client.getSignedUrlPromise('getObject', {
 			Bucket: this.bucket, Key: this.key(roomId, objectId), Expires: 300,
-			ResponseContentDisposition: `${forceDownload ? 'attachment' : 'inline'}; filename=\"${safeName}\"`,
+			ResponseContentDisposition: `${forceDownload ? 'attachment' : 'inline'}; filename=\\\"${safeName}\\\"`,
 		});
 	}
 	async deleteObject(roomId: string, objectId: string): Promise<void> {
