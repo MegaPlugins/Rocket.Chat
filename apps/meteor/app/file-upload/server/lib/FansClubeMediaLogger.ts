@@ -43,7 +43,7 @@ export class FansClubeMediaLogger {
 			...(context.error === undefined ? {} : { error: safeError(context.error) }),
 		};
 		try {
-			await appendFile(LOG_PATH, `${JSON.stringify(entry)}\\n`, { encoding: 'utf8', mode: 0o600 });
+			await appendFile(LOG_PATH, `${JSON.stringify(entry)}\n`, { encoding: 'utf8', mode: 0o600 });
 		} catch (error) {
 			// Preserve diagnostics in Docker stdout if the persistent log mount is unavailable.
 			console.error('[FansClubeMediaLogger] persistent log write failed', safeError(error), {
