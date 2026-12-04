@@ -174,12 +174,15 @@ Meteor.methods({
 		if (room.t !== 'c' && room.t !== 'p') {
 			throw new Meteor.Error('error-invalid-room', 'Bots can only be attached to channels and groups');
 		}
-		if (!(await hasPermissionAsync(ownerId, 'add-user-to-room', roomId))) {
+		if (!(await hasPermissionAsync(ownerId, 'add-user-to-joined-room', roomId))) {
 			throw new Meteor.Error('error-not-allowed', 'You do not have permission to add members to this channel');
 		}
-		const result = await addUserToRoom(roomId, bot, { _id: owner._id, username: owner.username || '' });
-		if (result === undefined) {
-			throw new Meteor.Error('error-bot-could-not-join', 'The channel rejected the bot membership');
+		const existingBotMembership = await Subscriptions.findOneByRoomIdAndUserId(roomId, botUserId, { projection: { _id: 1 } });
+		if (!existingBotMembership) {
+			const result = await addUserToRoom(roomId, bot, { _id: owner._id, username: owner.username || '' });
+			if (result !== true) {
+				throw new Meteor.Error('error-bot-could-not-join', 'The channel rejected the bot membership');
+			}
 		}
 		await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
@@ -193,11 +196,11 @@ Meteor.methods({
 		check(botUserId, String);
 		check(roomId, String);
 		await requireOwnedBot(ownerId, botUserId);
-		const bot = await Users.findOneById(botUserId);
-		if (!bot) {
+		const [bot, owner] = await Promise.all([Users.findOneById(botUserId), Users.findOneById(ownerId)]);
+		if (!bot || !owner) {
 			throw new Meteor.Error('error-invalid-user', 'Bot not found');
 		}
-		await removeUserFromRoom(roomId, bot, { byUser: { _id: ownerId } as any });
+		await removeUserFromRoom(roomId, bot, { byUser: owner });
 		await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
 			{ $pull: { roomIds: roomId }, $set: { updatedAt: new Date() } },
