@@ -244,6 +244,31 @@ describe('[Outgoing Integrations]', () => {
 		});
 	});
 
+		it('should not allow a user-owned integration to target all public channels', async () => {
+			await updatePermission('manage-outgoing-integrations', ['admin']);
+			await updatePermission('manage-own-outgoing-integrations', ['user']);
+
+			await request
+				.post(api('integrations.create'))
+				.set(userCredentials)
+				.send({
+					type: 'webhook-outgoing',
+					name: 'FansClube own integration',
+					enabled: true,
+					username: 'rocket.cat',
+					urls: ['https://example.com/fansclube'],
+					scriptEnabled: false,
+					channel: 'all_public_channels',
+					event: 'sendMessage',
+				})
+				.expect('Content-Type', 'application/json')
+				.expect(400)
+				.expect((res) => {
+					expect(res.body).to.have.property('success', false);
+					expect(res.body).to.have.property('errorType', 'error-invalid-channel');
+				});
+		});
+
 	describe('[/integrations.list]', () => {
 		it('should return the list of outgoing integrations', (done) => {
 			void request
