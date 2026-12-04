@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
+// FansClube webhook bot provisioning integration.
+
 import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import { Accounts } from 'meteor/accounts-base';
 import { check } from 'meteor/check';
