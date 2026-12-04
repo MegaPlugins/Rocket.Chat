@@ -214,8 +214,9 @@ The returned bot credential authenticates as that bot account using standard Roc
   - Creates one native Incoming Integration and one native Outgoing Integration, both owned by the bot identity.
   - The Outgoing Integration subscribes to `sendMessage`, uses the configured public HTTPS provider endpoint, and enables native retries.
   - The Outgoing response script accepts only `fansclube.bot.ui.v1` and converts `message.text` / `message.attachments` into a native Rocket.Chat message.
+  - The Incoming Integration script also accepts only `fansclube.bot.ui.v1` and rejects malformed or empty message envelopes.
   - Bot-authored/integration-authored messages are excluded from the outgoing request script to prevent webhook feedback loops.
-  - Returns the Incoming Webhook URL and the Outgoing Integration secret once. Store both securely; they are not returned by the bot-list endpoint.
+  - Returns the Incoming Webhook URL and the Outgoing Integration secret in the creation response, with `Cache-Control: no-store`. Store both securely. The bot-list endpoint never returns webhook secrets; the bot's own native integration-management APIs remain the authorized way to inspect/manage its integration records.
 
 ### Integration ownership enforcement
 
