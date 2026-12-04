@@ -1,30 +1,44 @@
-# FansClube Protocol — Rocket.Chat bot event adapter
+# FansClube personal bots and webhook protocol
 
-## Status
+## Architecture
 
-First implementation slice for branch `fansclube-webhook-bot-integration`.
-This component emits events from Rocket.Chat to the configured Automatizze protocol receiver.
-It does not yet consume provider replies or create messages from inbound callbacks.
+Each bot is a Rocket.Chat bot user with a separate owner record. Ownership belongs to the account that created the bot, not to a workspace or channel. A bot can be installed in channels where its owner has permission to add members. Leaving a workspace does not transfer or remove ownership.
 
-## Configuration
+The legacy integration remains unchanged and can be compared during migration.
 
-Set these environment variables on the Rocket.Chat container:
+## Server-side management methods
 
-- `FANSCLUBE_PROTOCOL_URL`: complete HTTPS URL of the Automatizze event receiver.
-- `FANSCLUBE_PROTOCOL_SECRET`: shared secret with at least 32 characters.
+These DDP methods are registered by `apps/meteor/server/methods/fansclubeBots.ts`:
 
-If either variable is absent, event delivery remains disabled. Non-HTTPS endpoints are rejected, except localhost for development. Never put the secret in the Android app, source control, or a client-visible setting.
+- `fansclubeBots.create(name, username)`: creates a bot identity with role/type `bot`, stores the current user as owner, and generates an undisclosed random password. Limit: 20 bots per owner.
+- `fansclubeBots.listMine()`: returns only bots owned by the current user. It never returns webhook URLs.
+- `fansclubeBots.configureWebhook(botUserId, webhookUrl)`: only the owner can configure the bot's HTTPS webhook.
+- `fansclubeBots.setEnabled(botUserId, enabled)`: only the owner can enable or disable the configured integration.
+- `fansclubeBots.attachToRoom(botUserId, roomId)`: only the owner can attach the bot, and must be a member with `add-user-to-joined-room` permission in the target channel/group.
+- `fansclubeBots.detachFromRoom(botUserId, roomId)`: only the owner can detach the bot.
+- `fansclubeBots.removeWebhook(botUserId)`: removes the URL and disables delivery; bot ownership and channel membership are retained.
 
-## Event selection
+Registry collection: `rocketchat_fansclube_bot_registry`. The webhook URL is stored server-side and is not returned by the list method or exposed as a client setting.
 
-The adapter observes the existing `afterSaveMessage` hook and forwards only:
-- a message in a one-to-one direct-message room;
-- where the other participant is a Rocket.Chat bot (role `bot` or type `bot`);
-- where the sender is not itself a bot.
+## Webhook URL validation
 
-It intentionally excludes channels, groups, bot replies, and non-bot direct messages. This is a data-minimization boundary and prevents event loops.
+The configured URL must:
+- use HTTPS;
+- contain no embedded username/password or URL fragment;
+- be no longer than 2048 characters;
+- pass Rocket.Chat's existing SSRF destination validation when configured and again before delivery.
 
-## HTTP envelope
+Redirects are rejected during delivery. The receiver URL is individually configured per bot; no global provider URL or fixed Automatizze hostname is compiled into the Rocket.Chat client or server adapter.
+
+## Event delivery
+
+The adapter observes Rocket.Chat's `afterSaveMessage` callback. It forwards a human message only to enabled bot records:
+- installed in that public/private channel; or
+- participating in that one-to-one direct conversation.
+
+It checks that the bot account is active, has the bot role/type, and is still a member of the room. Bot-authored messages are excluded to prevent loops. A human message in a channel can be delivered to each enabled bot explicitly installed in that channel.
+
+## HTTP request
 
 Method: `POST`
 
@@ -35,18 +49,13 @@ Headers:
 - `X-FansClube-Timestamp: <unix-seconds>`
 - `X-FansClube-Signature: sha256=<hex-hmac>`
 
-Signature input is the exact UTF-8 request body prefixed by the timestamp and a period:
+For this first protocol slice, the HMAC key is the exact webhook URL configured for that bot. The provider already owns that URL and must use the same value to verify the signature. Signature input is:
 
 ```
-HMAC-SHA256(secret, timestamp + "." + raw_request_body)
+HMAC-SHA256(webhook_url, timestamp + "." + raw_request_body)
 ```
 
-The receiver must:
-1. read the unmodified raw request body;
-2. reject timestamps outside its short replay window (recommended: 5 minutes);
-3. recompute the HMAC and compare signatures in constant time;
-4. persist `event_id` idempotently before processing;
-5. reject unsupported protocol versions and event types.
+The receiver must read the raw body, reject timestamps outside a short replay window (recommended five minutes), compare HMAC values in constant time, and persist `event_id` idempotently before processing.
 
 ## Event body
 
@@ -58,10 +67,15 @@ The receiver must:
   "occurred_at": "ISO-8601",
   "source": "rocket.chat",
   "workspace": { "url": "https://chat.example" },
-  "bot": { "user_id": "bot-user-id", "username": "bot-name" },
+  "bot": {
+    "user_id": "bot-user-id",
+    "username": "bot-name",
+    "owner_user_id": "owner-account-id"
+  },
   "conversation": {
-    "room_id": "direct-room-id",
-    "type": "direct",
+    "room_id": "room-id",
+    "room_type": "c",
+    "room_name": "channel-name",
     "thread_id": null
   },
   "message": {
@@ -73,10 +87,26 @@ The receiver must:
 }
 ```
 
-## Operational limits in this first slice
+## Synchronous reply format
 
-- HTTP timeout: 8 seconds.
-- Delivery is best-effort and asynchronous; no durable outbox/retry worker has been added yet.
-- Failures are logged without logging message text, credentials, or signatures.
-- This adapter does not yet implement inbound provider-to-Rocket.Chat messages, conversation mapping, or response delivery.
-- A receiver URL and secret are not assumed: they must be configured after the Automatizze endpoint is implemented and deployed.
+The webhook may return JSON:
+
+```json
+{
+  "messages": [
+    { "text": "Reply shown in the channel as the bot" }
+  ]
+}
+```
+
+A single `{"text":"..."}` response is also accepted. The adapter accepts at most five text messages, each up to 4000 characters, and a response body up to 64 KiB. Replies are posted using the bot identity through Rocket.Chat's normal message pipeline.
+
+## Current limitations / not yet verified
+
+- Delivery is asynchronous best-effort with an 8-second timeout. A durable outbox, retries, and replay/de-duplication on the Rocket.Chat side are not implemented yet.
+- The webhook URL is stored in the Rocket.Chat MongoDB registry; deployment security and database access controls remain essential.
+- The existing Rocket.Chat SSRF helper is used, but DNS rebinding resistance at the network transport layer has not been proven.
+- The server methods are implemented; a client settings screen for bot creation, webhook entry, and channel attachment has not yet been added.
+- No TypeScript build, unit test, integration test, or runtime test has been run in this change set.
+- The Automatizze receiver and its response contract have not yet been implemented.
+- The existing commercial/User Bot implementation has not been removed or modified.
