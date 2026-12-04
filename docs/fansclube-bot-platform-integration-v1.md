@@ -190,6 +190,9 @@ All owner endpoints use normal Rocket.Chat REST authentication (`X-Auth-Token` a
 - `GET /api/v1/fansclube.bots.list`
   - Lists only bot identities owned by the authenticated user.
   - Never returns previously issued credentials.
+- `POST /api/v1/fansclube.bots.joinChannel`
+  - Body: `{ "botId": "...", "channel": "#vale-presente" }`
+  - Invites only a bot owned by the authenticated user and only when the owner is already a member of the selected channel. Rocket.Chat's native room permissions still decide whether the owner may invite members.
 - `POST /api/v1/fansclube.bots.rotateCredential`
   - Body: `{ "botId": "..." }`
   - Verifies ownership, invalidates all existing login tokens for that dedicated bot account, and returns a replacement credential once.
@@ -223,12 +226,15 @@ The own-integration permissions are assigned to the Rocket.Chat `bot` role, not 
 For Outgoing Integrations created with the own-integration permission, provider endpoints must use HTTPS, may not contain embedded URL credentials or nonstandard ports, and are checked by Rocket.Chat's existing SSRF URL validator. The pair-provisioning endpoint applies the same rule.
 
 
+## 10. Current implementation status and next engineering gates
+
 Implemented in the current Rocket.Chat branch (code changes committed; not yet built or run):
 
 - Provider-neutral direction and `fansclube.bot.ui.v1` response contract.
 - Native integration routes and ownership filtering.
 - Server-managed bot owner relation on the Rocket.Chat user model.
 - Owner-authenticated bot creation, listing, credential rotation, and credential revocation endpoints.
+- Owner-authorized invitation of an owned bot to a channel using native room permissions.
 - Bot-authenticated creation of a native Incoming/Outgoing pair.
 - Bot ownership assertion on Incoming create/update and Outgoing create/update.
 - Own integration permissions assigned to the bot role, with a startup permission migration for existing workspaces.
@@ -239,7 +245,7 @@ Implemented in the current Rocket.Chat branch (code changes committed; not yet b
 
 Not yet implemented or proven:
 
-- Bot invitation workflow for private channels; the current pair endpoint requires the bot to already be a member there.
+- Private-channel invitation still depends on the owner's native room role/permission; no permission bypass is added.
 - A provider-facing sample server and signed request/replay verification beyond the native Outgoing token field.
 - Dedicated tests for bot provisioning, ownership spoofing, credential rotation/revocation, pair rollback, and protocol rendering.
 - End-to-end delivery and response tests using an independently hosted provider.
