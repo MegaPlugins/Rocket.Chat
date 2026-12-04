@@ -71,7 +71,6 @@ Meteor.methods({
 		const botUserId = await Accounts.createUserAsync({
 			username: normalizedUsername,
 			password: randomBytes(48).toString('hex'),
-			joinDefaultChannels: false,
 		});
 
 		try {
