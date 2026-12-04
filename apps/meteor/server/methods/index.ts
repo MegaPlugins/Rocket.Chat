@@ -19,6 +19,7 @@ import './getRoomNameById';
 import './getSetupWizardParameters';
 import './getTotalChannels';
 import './getUsersOfRoom';
+import './fansclubeBots';
 import './hideRoom';
 import './ignoreUser';
 import './loadHistory';
