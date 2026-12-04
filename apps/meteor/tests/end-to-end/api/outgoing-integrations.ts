@@ -253,7 +253,7 @@ describe('[Outgoing Integrations]', () => {
 				.set(userCredentials)
 				.send({
 					type: 'webhook-outgoing',
-					name: 'FansClube own integration',
+					name: 'User-owned integration',
 					enabled: true,
 					username: 'rocket.cat',
 					urls: ['https://example.com/fansclube'],
