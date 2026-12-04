@@ -119,6 +119,7 @@ Rules:
 - The client sends the button's `msg` value as a message in the current room; the provider receives the resulting message event through the Outgoing Integration.
 - Providers must validate the action reference against the authenticated event, expected user, bot, room, expiry, and operation before executing it.
 - Only fields and components supported by the deployed client renderer may be used. Additional rich UI components require a versioned contract and corresponding client implementation; providers must not assume arbitrary HTML or arbitrary React components can be rendered.
+- Attachment URL fields such as `author_icon`, `thumb_url`, and `image_url` are retained only when they use HTTPS. Attachment count, text lengths, action count, and button fields are bounded by the server-side protocol scripts.
 - The contract is generic: a provider may present products, catalog entries, support options, tickets, subscriptions, information, or other permitted application experiences.
 
 ## 5. Asynchronous events and idempotency
