@@ -69,9 +69,10 @@ API.v1.addRoute(
 			}
 
 			const botId = await Accounts.insertUserDoc(
-				{ username, name },
+				{ username, profile: { name } },
 				{ globalRoles: ['bot'], active: true },
 			);
+			await Users.setName(botId, name);
 			await Users.updateOne({ _id: botId }, { $set: { fansclubeBotOwnerId: this.userId } });
 			const accessToken = await issueFansClubeBotCredential(botId);
 			this.response.setHeader('Cache-Control', 'no-store');
