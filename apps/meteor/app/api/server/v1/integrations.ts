@@ -1,5 +1,7 @@
 import type { IIntegration, INewIncomingIntegration, INewOutgoingIntegration } from '@rocket.chat/core-typings';
-import { Integrations, IntegrationHistory } from '@rocket.chat/models';
+import { Integrations, IntegrationHistory, Users } from '@rocket.chat/models';
+import { Random } from '@rocket.chat/random';
+import { Accounts } from 'meteor/accounts-base';
 import {
 	isIntegrationsCreateProps,
 	isIntegrationsHistoryProps,
@@ -11,6 +13,10 @@ import {
 import { escapeRegExp } from '@rocket.chat/string-helpers';
 import { Match, check } from 'meteor/check';
 import { Meteor } from 'meteor/meteor';
+
+import { validateUsername } from '../../../lib/server/functions/validateUsername';
+import { checkUrlForSsrf } from '../../../lib/server/functions/checkUrlForSsrf';
+import { getURL } from '../../../utils/server/getURL';
 import type { Filter } from 'mongodb';
 
 import {
@@ -19,11 +25,205 @@ import {
 } from '../../../integrations/server/lib/mountQueriesBasedOnPermission';
 import { addIncomingIntegration } from '../../../integrations/server/methods/incoming/addIncomingIntegration';
 import { deleteIncomingIntegration } from '../../../integrations/server/methods/incoming/deleteIncomingIntegration';
+import { deleteIncomingIntegration } from '../../../integrations/server/methods/incoming/deleteIncomingIntegration';
 import { addOutgoingIntegration } from '../../../integrations/server/methods/outgoing/addOutgoingIntegration';
+import { deleteOutgoingIntegration } from '../../../integrations/server/methods/outgoing/deleteOutgoingIntegration';
 import { deleteOutgoingIntegration } from '../../../integrations/server/methods/outgoing/deleteOutgoingIntegration';
 import { API } from '../api';
 import { getPaginationItems } from '../helpers/getPaginationItems';
 import { findOneIntegration } from '../lib/integrations';
+
+const issueFansClubeBotCredential = async (botId: string): Promise<string> => {
+	const stampedToken = await Accounts._generateStampedLoginToken();
+	await Accounts._insertLoginToken(botId, stampedToken);
+	return stampedToken.token;
+};
+
+const getOwnedFansClubeBot = async (ownerId: string, botId: string) => {
+	const bot = await Users.findOne({
+		_id: botId,
+		fansclubeBotOwnerId: ownerId,
+		roles: 'bot',
+	}, { projection: { _id: 1, username: 1, name: 1, roles: 1, fansclubeBotOwnerId: 1, active: 1 } });
+
+	if (!bot) {
+		throw new Meteor.Error('error-fansclube-bot-not-owned', 'Bot not found or not owned by the authenticated user.');
+	}
+	return bot;
+};
+
+// Create an independent Rocket.Chat bot identity. The credential is returned once.
+API.v1.addRoute(
+	'fansclube.bots.create',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 10, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			check(this.bodyParams, Match.ObjectIncluding({ username: String, name: String }));
+			const username = this.bodyParams.username.trim().toLowerCase();
+			const name = this.bodyParams.name.trim();
+			if (!validateUsername(username) || username.length < 2 || username.length > 32 || !name || name.length > 80) {
+				throw new Meteor.Error('error-invalid-bot-profile', 'Invalid bot username or display name.');
+			}
+			if (await Users.findOneByUsernameIgnoringCase(username, { projection: { _id: 1 } })) {
+				throw new Meteor.Error('error-username-already-in-use', 'The bot username is already in use.');
+			}
+
+			const botId = await Accounts.insertUserDoc(
+				{ username, name },
+				{ globalRoles: ['bot'], active: true },
+			);
+			await Users.updateOne({ _id: botId }, { $set: { fansclubeBotOwnerId: this.userId } });
+			const accessToken = await issueFansClubeBotCredential(botId);
+			this.response.setHeader('Cache-Control', 'no-store');
+			return API.v1.success({ bot: { _id: botId, username, name }, accessToken });
+		},
+	},
+);
+
+// The owner can list bot identities, but never retrieve an already-issued secret.
+API.v1.addRoute(
+	'fansclube.bots.list',
+	{ authRequired: true },
+	{
+		async get() {
+			const bots = await Users.find(
+				{ fansclubeBotOwnerId: this.userId, roles: 'bot' },
+				{ projection: { _id: 1, username: 1, name: 1, active: 1, createdAt: 1 }, sort: { createdAt: -1 } },
+			).toArray();
+			return API.v1.success({ bots });
+		},
+	},
+);
+
+// Rotation invalidates every previous login credential for this dedicated bot account.
+API.v1.addRoute(
+	'fansclube.bots.rotateCredential',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 10, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			check(this.bodyParams, Match.ObjectIncluding({ botId: String }));
+			const bot = await getOwnedFansClubeBot(this.userId, this.bodyParams.botId);
+			await Users.unsetLoginTokens(bot._id);
+			const accessToken = await issueFansClubeBotCredential(bot._id);
+			this.response.setHeader('Cache-Control', 'no-store');
+			return API.v1.success({ bot: { _id: bot._id, username: bot.username }, accessToken });
+		},
+	},
+);
+
+// Revoke all bot-account login credentials. Webhook secrets remain separate credentials
+// and must be revoked by removing their respective native integrations.
+API.v1.addRoute(
+	'fansclube.bots.revokeCredential',
+	{ authRequired: true },
+	{
+		async post() {
+			check(this.bodyParams, Match.ObjectIncluding({ botId: String }));
+			const bot = await getOwnedFansClubeBot(this.userId, this.bodyParams.botId);
+			await Users.unsetLoginTokens(bot._id);
+			return API.v1.success({ revoked: true, botId: bot._id });
+		},
+	},
+);
+
+const fansClubeResponseScript = `class Script {
+	process_outgoing_response({ response }) {
+		if (!response || response.status_code < 200 || response.status_code >= 300) return false;
+		let payload;
+		try { payload = JSON.parse(response.content || ""); } catch (_error) { return false; }
+		if (!payload || payload.protocol !== "fansclube.bot.ui.v1") return false;
+		const message = payload.message;
+		if (!message || typeof message !== "object") return false;
+		const text = typeof message.text === "string" ? message.text.slice(0, 4000) : "";
+		const attachments = Array.isArray(message.attachments) ? message.attachments.slice(0, 8) : [];
+		if (!text && attachments.length === 0) return false;
+		return { content: { text, attachments } };
+	}
+}`;
+
+// One call provisions the native Incoming + Outgoing pair for this bot and room.
+API.v1.addRoute(
+	'fansclube.bots.createIntegrationPair',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 20, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			check(this.bodyParams, Match.ObjectIncluding({ name: String, channel: String, providerUrl: String }));
+			const bot = await Users.findOneById(this.userId, {
+				projection: { _id: 1, username: 1, name: 1, roles: 1, fansclubeBotOwnerId: 1 },
+			});
+			if (!bot?.roles?.includes('bot') || !bot.fansclubeBotOwnerId || !bot.username) {
+				throw new Meteor.Error('error-fansclube-bot-credential-required', 'Authenticate with a provisioned FansClube bot credential.');
+			}
+
+			const name = this.bodyParams.name.trim().slice(0, 80);
+			const channel = this.bodyParams.channel.trim();
+			if (!name || !channel.startsWith('#') || channel.length < 2 || channel.includes(',')) {
+				throw new Meteor.Error('error-invalid-integration-pair', 'A name and one channel beginning with # are required.');
+			}
+			let providerUrl: URL;
+			try {
+				providerUrl = new URL(this.bodyParams.providerUrl);
+			} catch (_error) {
+				throw new Meteor.Error('error-invalid-provider-url', 'Invalid provider URL.');
+			}
+			if (
+				providerUrl.protocol !== 'https:' ||
+				providerUrl.username ||
+				providerUrl.password ||
+				(providerUrl.port && providerUrl.port !== '443') ||
+				!(await checkUrlForSsrf(providerUrl.toString()))
+			) {
+				throw new Meteor.Error('error-invalid-provider-url', 'Provider URL must be a public HTTPS endpoint.');
+			}
+
+			let incoming;
+			try {
+				incoming = await addIncomingIntegration(this.userId, {
+					type: 'webhook-incoming',
+					name,
+					enabled: true,
+					username: bot.username,
+					channel,
+					scriptEnabled: false,
+					overrideDestinationChannelEnabled: false,
+				});
+				const outgoing = await addOutgoingIntegration(this.userId, {
+					type: 'webhook-outgoing',
+					name,
+					enabled: true,
+					username: bot.username,
+					channel,
+					urls: [providerUrl.toString()],
+					event: 'sendMessage',
+					token: Random.id(48),
+					scriptEnabled: true,
+					scriptEngine: 'isolated-vm',
+					script: fansClubeResponseScript,
+					retryFailedCalls: true,
+					retryCount: 4,
+					retryDelay: 'powers-of-ten',
+				});
+				this.response.setHeader('Cache-Control', 'no-store');
+				return API.v1.success({
+					bot: { _id: bot._id, username: bot.username },
+					incoming: {
+						integrationId: incoming._id,
+						webhookUrl: getURL(`/hooks/${incoming._id}/${incoming.token}`, { full: true }),
+					},
+					outgoing: {
+						integrationId: outgoing._id,
+						secret: outgoing.token,
+					},
+				});
+			} catch (error) {
+				if (incoming?._id) {
+					await deleteIncomingIntegration(incoming._id, this.userId);
+				}
+				throw error;
+			}
+		},
+	},
+);
 
 API.v1.addRoute(
 	'integrations.create',
