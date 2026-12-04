@@ -166,7 +166,7 @@ async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessa
 							}
 							if (safeHttpsUrl(action.url)) {
 								actions.push({ type: 'button', text: action.text, url: action.url });
-							} else if (typeof action.msg === 'string' && /^!fc\s+[A-Za-z0-9:_-]{1,180}$/.test(action.msg)) {
+							} else if (typeof action.msg === 'string' && /^!fc\s+(?:[1-9][0-9]{0,9}\s+)?[A-Za-z0-9:_-]{1,180}$/.test(action.msg)) {
 								actions.push({
 									type: 'button',
 									text: action.text,
