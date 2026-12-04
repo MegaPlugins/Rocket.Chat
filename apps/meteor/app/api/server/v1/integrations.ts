@@ -142,7 +142,11 @@ API.v1.addRoute(
 			if (!(await Subscriptions.findOneByRoomIdAndUserId(room._id, this.userId, { projection: { _id: 1 } }))) {
 				throw new Meteor.Error('error-owner-not-in-channel', 'The owner must already be a member of the channel.');
 			}
-			await addUsersToRoomMethod(this.userId, { rid: room._id, users: [bot.username] });
+			const owner = await Users.findOneById(this.userId, { projection: { _id: 1, username: 1 } });
+			if (!owner?.username) {
+				throw new Meteor.Error('error-invalid-user', 'Authenticated owner not found.');
+			}
+			await addUsersToRoomMethod(this.userId, { rid: room._id, users: [bot.username] }, owner);
 			return API.v1.success({ joined: true, botId: bot._id, roomId: room._id, roomName: room.name });
 		},
 	},
