@@ -12,7 +12,6 @@ export const upsertPermissions = async (): Promise<void> => {
 		await Permissions.create(permission._id, permission.roles);
 	}
 
-
 	const defaultRoles = [
 		{ name: 'admin', scope: 'Users', description: 'Admin' },
 		{ name: 'moderator', scope: 'Subscriptions', description: 'Moderator' },
