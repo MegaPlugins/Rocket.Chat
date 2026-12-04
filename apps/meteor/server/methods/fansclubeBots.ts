@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import { Accounts } from 'meteor/accounts-base';
@@ -19,6 +19,10 @@ type BotRegistryRecord = {
 	botUserId: string;
 	webhookUrl?: string;
 	webhookSecret?: string;
+	accessTokenHash?: string;
+	accessTokenPrefix?: string;
+	pendingOwnerId?: string;
+	ownershipTransferRequestedAt?: Date;
 	enabled: boolean;
 	roomIds: string[];
 	createdAt: Date;
@@ -29,6 +33,12 @@ const botRegistry = db.collection<BotRegistryRecord>('rocketchat_fansclube_bot_r
 void botRegistry.createIndex({ botUserId: 1 }, { unique: true });
 void botRegistry.createIndex({ ownerId: 1, createdAt: -1 });
 void botRegistry.createIndex({ enabled: 1, roomIds: 1 });
+
+
+const createBotAccessToken = (): { token: string; hash: string; prefix: string } => {
+	const token = `fcb_${randomBytes(32).toString('base64url')}`;
+	return { token, hash: createHash('sha256').update(token).digest('hex'), prefix: token.slice(0, 12) };
+};
 
 const requireUser = (): string => {
 	const userId = Meteor.userId();
@@ -68,6 +78,7 @@ Meteor.methods({
 			throw new Meteor.Error('error-field-unavailable', 'This bot username is already in use');
 		}
 
+		const accessToken = createBotAccessToken();
 		const botUserId = await Accounts.createUserAsync({
 			username: normalizedUsername,
 			password: randomBytes(48).toString('hex'),
@@ -84,6 +95,8 @@ Meteor.methods({
 				_id: botUserId,
 				ownerId,
 				botUserId,
+				accessTokenHash: accessToken.hash,
+				accessTokenPrefix: accessToken.prefix,
 				enabled: false,
 				roomIds: [],
 				createdAt: now,
@@ -94,7 +107,95 @@ Meteor.methods({
 			throw error;
 		}
 
-		return { botUserId, name: normalizedName, username: normalizedUsername, enabled: false, webhookConfigured: false, roomIds: [] };
+		return { botUserId, name: normalizedName, username: normalizedUsername, accessToken: accessToken.token, enabled: false, webhookConfigured: false, roomIds: [] };
+	},
+
+
+	/**
+	 * Rotates the API credential. The plaintext token is returned exactly once.
+	 * Existing credentials stop working as soon as the hash is replaced.
+	 */
+	async 'fansclubeBots.rotateAccessToken'(botUserId: string) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		await requireOwnedBot(ownerId, botUserId);
+		const credential = createBotAccessToken();
+		await botRegistry.updateOne(
+			{ _id: botUserId, ownerId },
+			{ $set: { accessTokenHash: credential.hash, accessTokenPrefix: credential.prefix, updatedAt: new Date() } },
+		);
+		return { botUserId, accessToken: credential.token, tokenPrefix: credential.prefix };
+	},
+
+	/** Immediately invalidates the current API credential. */
+	async 'fansclubeBots.revokeAccessToken'(botUserId: string) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		await requireOwnedBot(ownerId, botUserId);
+		await botRegistry.updateOne(
+			{ _id: botUserId, ownerId },
+			{ $unset: { accessTokenHash: '', accessTokenPrefix: '' }, $set: { updatedAt: new Date() } },
+		);
+		return { botUserId, revoked: true };
+	},
+
+	/**
+	 * The current owner proposes a transfer. The recipient must accept it
+	 * while authenticated as the target account.
+	 */
+	async 'fansclubeBots.requestOwnershipTransfer'(botUserId: string, newOwnerId: string) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		check(newOwnerId, String);
+		if (ownerId === newOwnerId) {
+			throw new Meteor.Error('error-invalid-user', 'The recipient is already the owner');
+		}
+		await requireOwnedBot(ownerId, botUserId);
+		const recipient = await Users.findOneById(newOwnerId, { projection: { _id: 1, type: 1, active: 1 } });
+		if (!recipient || recipient.type === 'bot' || recipient.active === false) {
+			throw new Meteor.Error('error-invalid-user', 'The new owner account is not eligible');
+		}
+		await botRegistry.updateOne(
+			{ _id: botUserId, ownerId },
+			{ $set: { pendingOwnerId: newOwnerId, ownershipTransferRequestedAt: new Date(), updatedAt: new Date() } },
+		);
+		return { botUserId, transferPending: true };
+	},
+
+	/** Accepts a pending transfer and revokes credentials belonging to the former owner. */
+	async 'fansclubeBots.acceptOwnershipTransfer'(botUserId: string) {
+		const newOwnerId = requireUser();
+		check(botUserId, String);
+		const record = await botRegistry.findOne({ _id: botUserId, pendingOwnerId: newOwnerId });
+		if (!record) {
+			throw new Meteor.Error('error-not-allowed', 'No ownership transfer is pending for this account');
+		}
+		const result = await botRegistry.updateOne(
+			{ _id: botUserId, ownerId: record.ownerId, pendingOwnerId: newOwnerId },
+			{
+				$set: { ownerId: newOwnerId, enabled: false, updatedAt: new Date() },
+				$unset: {
+					pendingOwnerId: '', ownershipTransferRequestedAt: '',
+					accessTokenHash: '', accessTokenPrefix: '', webhookSecret: '',
+				},
+			},
+		);
+		if (result.modifiedCount !== 1) {
+			throw new Meteor.Error('error-transfer-conflict', 'The bot ownership changed before this transfer could be completed');
+		}
+		return { botUserId, ownerId: newOwnerId, transferred: true, requiresNewCredentials: true };
+	},
+
+	/** The current owner may cancel a transfer before it is accepted. */
+	async 'fansclubeBots.cancelOwnershipTransfer'(botUserId: string) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		await requireOwnedBot(ownerId, botUserId);
+		await botRegistry.updateOne(
+			{ _id: botUserId, ownerId },
+			{ $unset: { pendingOwnerId: '', ownershipTransferRequestedAt: '' }, $set: { updatedAt: new Date() } },
+		);
+		return { botUserId, transferPending: false };
 	},
 
 	async 'fansclubeBots.listMine'() {
@@ -113,6 +214,9 @@ Meteor.methods({
 				active: bot?.active === true,
 				enabled: record.enabled,
 				webhookConfigured: Boolean(record.webhookUrl && record.webhookSecret),
+				tokenConfigured: Boolean(record.accessTokenHash),
+				tokenPrefix: record.accessTokenPrefix,
+				ownershipTransferPending: Boolean(record.pendingOwnerId),
 				roomIds: record.roomIds,
 				createdAt: record.createdAt,
 			};
