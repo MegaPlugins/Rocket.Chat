@@ -59,6 +59,10 @@ API.v1.addRoute(
 	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 10, intervalTimeInMS: 60000 } },
 	{
 		async post() {
+			const requester = await Users.findOneById(this.userId, { projection: { _id: 1, roles: 1 } });
+			if (!requester || requester.roles?.includes('bot')) {
+				throw new Meteor.Error('error-fansclube-human-owner-required', 'Only a human account can own a provisioned bot.');
+			}
 			check(this.bodyParams, Match.ObjectIncluding({ username: String, name: String }));
 			const username = this.bodyParams.username.trim().toLowerCase();
 			const name = this.bodyParams.name.trim();
