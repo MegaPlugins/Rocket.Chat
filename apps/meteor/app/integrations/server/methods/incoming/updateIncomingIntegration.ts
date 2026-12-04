@@ -9,6 +9,7 @@ import _ from 'underscore';
 import { hasAllPermissionAsync, hasPermissionAsync } from '../../../../authorization/server/functions/hasPermission';
 import { notifyOnIntegrationChanged } from '../../../../lib/server/lib/notifyListener';
 import { isScriptEngineFrozen, validateScriptEngine } from '../../lib/validateScriptEngine';
+import { assertFansClubeBotIdentity } from '../../lib/assertFansClubeBotIdentity';
 
 const validChannelChars = ['@', '#'];
 
@@ -161,6 +162,10 @@ Meteor.methods<ServerMethods>({
 			throw new Meteor.Error('error-invalid-post-as-user', 'Invalid Post As User', {
 				method: 'updateIncomingIntegration',
 			});
+		}
+
+		if (!(await hasPermissionAsync(this.userId, 'manage-incoming-integrations'))) {
+			await assertFansClubeBotIdentity(this.userId, currentIntegration.username);
 		}
 
 		await Roles.addUserRoles(user._id, ['bot']);
