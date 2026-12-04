@@ -15,6 +15,8 @@ const REQUEST_TIMEOUT_MS = 8000;
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_REPLY_MESSAGES = 5;
 const MAX_REPLY_LENGTH = 4000;
+const MAX_ATTACHMENTS = 8;
+const MAX_ATTACHMENT_ACTIONS = 8;
 
 type MessageEventContext = { room: IRoom };
 
@@ -98,22 +100,95 @@ async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessa
 		if (!payload || typeof payload !== 'object') {
 			return;
 		}
-		const candidate = payload as { messages?: unknown; text?: unknown };
+		const candidate = payload as { messages?: unknown; text?: unknown; msg?: unknown };
 		const replies = Array.isArray(candidate.messages)
 			? candidate.messages
-			: typeof candidate.text === 'string'
-				? [{ text: candidate.text }]
+			: typeof candidate.msg === 'string' || typeof candidate.text === 'string'
+				? [candidate]
 				: [];
 
+		const safeHttpsUrl = (value: unknown): value is string => {
+			if (typeof value !== 'string' || value.length > 2048) {
+				return false;
+			}
+			try {
+				const url = new URL(value);
+				return url.protocol === 'https:' && !url.username && !url.password && !url.hash;
+			} catch {
+				return false;
+			}
+		};
+
 		for (const reply of replies.slice(0, MAX_REPLY_MESSAGES)) {
-			if (!reply || typeof reply !== 'object' || typeof (reply as { text?: unknown }).text !== 'string') {
+			if (!reply || typeof reply !== 'object') {
 				continue;
 			}
-			const text = (reply as { text: string }).text.trim();
-			if (!text || text.length > MAX_REPLY_LENGTH) {
+			const item = reply as { msg?: unknown; text?: unknown; attachments?: unknown };
+			const text = (typeof item.msg === 'string' ? item.msg : typeof item.text === 'string' ? item.text : '').trim();
+			if (text.length > MAX_REPLY_LENGTH) {
 				continue;
 			}
-			await sendMessage(bot, { msg: text }, room);
+
+			const attachments: any[] = [];
+			if (Array.isArray(item.attachments)) {
+				for (const source of item.attachments.slice(0, MAX_ATTACHMENTS)) {
+					if (!source || typeof source !== 'object') {
+						continue;
+					}
+					const raw = source as Record<string, unknown>;
+					const attachment: Record<string, unknown> = {};
+					for (const field of ['title', 'text'] as const) {
+						if (typeof raw[field] === 'string') {
+							attachment[field] = (raw[field] as string).slice(0, field === 'title' ? 200 : 2000);
+						}
+					}
+					for (const field of ['image_url', 'thumb_url', 'title_link', 'video_url'] as const) {
+						if (safeHttpsUrl(raw[field])) {
+							attachment[field] = raw[field];
+						}
+					}
+					if (typeof raw.color === 'string' && /^#[a-f0-9]{6}$/i.test(raw.color)) {
+						attachment.color = raw.color;
+					}
+					if (raw.button_alignment === 'horizontal' || raw.button_alignment === 'vertical') {
+						attachment.button_alignment = raw.button_alignment;
+					}
+
+					const actions: Record<string, unknown>[] = [];
+					if (Array.isArray(raw.actions)) {
+						for (const sourceAction of raw.actions.slice(0, MAX_ATTACHMENT_ACTIONS)) {
+							if (!sourceAction || typeof sourceAction !== 'object') {
+								continue;
+							}
+							const action = sourceAction as Record<string, unknown>;
+							if (action.type !== 'button' || typeof action.text !== 'string' || !action.text.trim() || action.text.length > 80) {
+								continue;
+							}
+							if (safeHttpsUrl(action.url)) {
+								actions.push({ type: 'button', text: action.text, url: action.url });
+							} else if (typeof action.msg === 'string' && /^!fc\s+[A-Za-z0-9:_-]{1,180}$/.test(action.msg)) {
+								actions.push({
+									type: 'button',
+									text: action.text,
+									msg: action.msg,
+									msg_processing_type: 'sendMessage',
+								});
+							}
+						}
+					}
+					if (actions.length) {
+						attachment.actions = actions;
+					}
+					if (Object.keys(attachment).length) {
+						attachments.push(attachment);
+					}
+				}
+			}
+
+			if (!text && !attachments.length) {
+				continue;
+			}
+			await sendMessage(bot, { msg: text, ...(attachments.length ? { attachments } : {}) }, room);
 		}
 	} catch (error) {
 		const reason = error instanceof Error && error.name === 'AbortError' ? 'timeout' : 'network_error';
