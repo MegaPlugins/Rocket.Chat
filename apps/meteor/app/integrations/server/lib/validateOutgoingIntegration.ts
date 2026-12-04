@@ -9,6 +9,8 @@ import { parseCSV } from '../../../../lib/utils/parseCSV';
 import { hasPermissionAsync, hasAllPermissionAsync } from '../../../authorization/server/functions/hasPermission';
 import { outgoingEvents } from '../../lib/outgoingEvents';
 import { isScriptEngineFrozen } from './validateScriptEngine';
+import { checkUrlForSsrf } from '../../../lib/server/functions/checkUrlForSsrf';
+import { assertFansClubeBotIdentity } from './assertFansClubeBotIdentity';
 
 const scopedChannels = ['all_public_channels', 'all_private_groups', 'all_direct_messages'];
 const validChannelChars = ['@', '#'];
@@ -147,6 +149,21 @@ export const validateOutgoingIntegration = async function (
 
 	if (!user) {
 		throw new Meteor.Error('error-invalid-user', 'Invalid user (did you delete the `rocket.cat` user?)', { function: 'validateOutgoing' });
+	}
+
+	if (!(await hasPermissionAsync(userId, 'manage-outgoing-integrations'))) {
+		await assertFansClubeBotIdentity(userId, integration.username);
+		for (const url of integration.urls) {
+			let parsed: URL;
+			try {
+				parsed = new URL(url);
+			} catch (_error) {
+				throw new Meteor.Error('error-invalid-url', 'Invalid provider URL');
+			}
+			if (parsed.protocol !== 'https:' || parsed.username || parsed.password || (parsed.port && parsed.port !== '443') || !(await checkUrlForSsrf(parsed.toString()))) {
+				throw new Meteor.Error('error-invalid-url', 'Provider URL must be a public HTTPS endpoint');
+			}
+		}
 	}
 
 	const integrationData: IOutgoingIntegration = {
