@@ -110,3 +110,14 @@ A single `{"text":"..."}` response is also accepted. The adapter accepts at most
 - The native event contract and PHP receiver have been connected in isolated branches, but no end-to-end runtime test has been run.
 - The PHP receiver currently converts plan/payment cards into readable text and command strings; native interactive attachment/button rendering is still pending.
 - The existing commercial/User Bot implementation has not been removed or modified.
+
+
+## Interactive webhook replies
+
+The webhook response supports native Rocket.Chat message attachments and action buttons. A reply message may include `msg` and `attachments`; supported safe fields include title/text, HTTPS image/video/link URLs, and button actions. Button actions use `msg_processing_type: sendMessage` and a FansClube command.
+
+The Rocket.Chat adapter validates and bounds the response before calling the normal `sendMessage` pipeline. It preserves attachments instead of flattening buttons and media into plain text. The PHP receiver scopes generated action commands to the commercial bot ID, so two bots installed in the same room do not process each other's button actions. Unscoped `!fc` commands are accepted only in a direct conversation; channel/group interactions must be bot-scoped.
+
+The reference commercial flow is copied from the Android `FansClubeBotPresentation.tsx` implementation: presentation/media, plans, conditional payment-method selection, PIX generation and verification, support, language, and country. The card screen remains the same as the current Android implementation: it displays that card payment is not available yet. This does not implement a card processor.
+
+The webhook remains generic: external bot owners define their own response sequence and actions. FansClube only transports incoming events and renders the native Rocket.Chat messages/attachments/buttons.
