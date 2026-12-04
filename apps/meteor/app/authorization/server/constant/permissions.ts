@@ -53,8 +53,9 @@ export const permissions = [
 	{ _id: 'manage-user-status', roles: ['admin'] },
 	{ _id: 'manage-outgoing-integrations', roles: ['admin'] },
 	{ _id: 'manage-incoming-integrations', roles: ['admin'] },
-	{ _id: 'manage-own-outgoing-integrations', roles: ['admin'] },
-	{ _id: 'manage-own-incoming-integrations', roles: ['admin'] },
+	// Regular users may manage only integrations they created; every native method scopes these permissions by _createdBy._id.
+	{ _id: 'manage-own-outgoing-integrations', roles: ['admin', 'user'] },
+	{ _id: 'manage-own-incoming-integrations', roles: ['admin', 'user'] },
 	{ _id: 'manage-oauth-apps', roles: ['admin'] },
 	{ _id: 'manage-selected-settings', roles: ['admin'] },
 	{ _id: 'mention-all', roles: ['admin', 'owner', 'moderator', 'user'] },
