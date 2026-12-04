@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fansclube-webhook-bot-integration
+      - fansclube-bot-token-transfer
     paths-ignore:
       - '**.md'
       - 'yarn.lock'
