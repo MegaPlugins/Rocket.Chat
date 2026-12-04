@@ -55,9 +55,9 @@ function _verifyRequiredFields(integration: INewOutgoingIntegration | IUpdateOut
 async function _verifyUserHasPermissionForChannels(userId: IUser['_id'], channels: string[]): Promise<void> {
 	for await (let channel of channels) {
 		if (scopedChannels.includes(channel)) {
-			if (channel === 'all_public_channels') {
-				// No special permissions needed to add integration to public channels
-			} else if (!(await hasPermissionAsync(userId, 'manage-outgoing-integrations'))) {
+			// Only administrators may subscribe an integration to a workspace-wide scope.
+			// The own-integration permission is intentionally limited to channels the owner joined.
+			if (!(await hasPermissionAsync(userId, 'manage-outgoing-integrations'))) {
 				throw new Meteor.Error('error-invalid-channel', 'Invalid Channel', {
 					function: 'validateOutgoing._verifyUserHasPermissionForChannels',
 				});
