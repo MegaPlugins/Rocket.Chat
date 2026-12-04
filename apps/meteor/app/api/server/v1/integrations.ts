@@ -126,6 +126,11 @@ API.v1.addRoute(
 );
 
 const fansClubeResponseScript = `class Script {
+	prepare_outgoing_request({ request }) {
+		// Ignore messages emitted by bots/integrations to prevent webhook feedback loops.
+		if (request.data && request.data.bot) return false;
+		return request;
+	}
 	process_outgoing_response({ response }) {
 		if (!response || response.status_code < 200 || response.status_code >= 300) return false;
 		let payload;
