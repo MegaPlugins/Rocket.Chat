@@ -60,6 +60,8 @@ The native event payload includes fields such as:
 
 The exact payload must be treated according to the Rocket.Chat 7.0.4 implementation and documented API version. Providers must not trust user-supplied identifiers, prices, or action contents without server-side validation.
 
+The native Outgoing Integration's `token` field is a shared integration secret in the JSON event body, not an HMAC request signature. Providers must compare it securely against the configured secret and use HTTPS. The Incoming Integration URL contains its own bearer secret in the path. These two secrets are independent. Native retries/replay can redeliver an event, so providers must deduplicate using stable event identifiers (for example, the Rocket.Chat message ID together with the integration secret identity) and enforce business-operation idempotency.
+
 ### Incoming Integration
 
 An Incoming Integration accepts provider-originated notifications and publishes a message through the integration's configured Rocket.Chat identity. Use it for asynchronous events such as payment status changes, order updates, ticket updates, or other application notifications.
