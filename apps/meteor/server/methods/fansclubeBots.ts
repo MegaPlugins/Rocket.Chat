@@ -1,0 +1,218 @@
+import { randomBytes } from 'node:crypto';
+
+import { Users, Rooms, Subscriptions } from '@rocket.chat/models';
+import { Accounts } from 'meteor/accounts-base';
+import { check } from 'meteor/check';
+import { Meteor } from 'meteor/meteor';
+
+import { addUserToRoom } from '../../app/lib/server/functions/addUserToRoom';
+import { removeUserFromRoom } from '../../app/lib/server/functions/removeUserFromRoom';
+import { checkUrlForSsrf } from '../../app/lib/server/functions/checkUrlForSsrf';
+import { checkUsernameAvailability } from '../../app/lib/server/functions/checkUsernameAvailability';
+import { hasPermissionAsync } from '../../app/authorization/server/functions/hasPermission';
+import { db } from '../database/utils';
+
+type BotRegistryRecord = {
+	_id: string;
+	ownerId: string;
+	botUserId: string;
+	webhookUrl?: string;
+	enabled: boolean;
+	roomIds: string[];
+	createdAt: Date;
+	updatedAt: Date;
+};
+
+const botRegistry = db.collection<BotRegistryRecord>('rocketchat_fansclube_bot_registry');
+void botRegistry.createIndex({ botUserId: 1 }, { unique: true });
+void botRegistry.createIndex({ ownerId: 1, createdAt: -1 });
+void botRegistry.createIndex({ enabled: 1, roomIds: 1 });
+
+const requireUser = (): string => {
+	const userId = Meteor.userId();
+	if (!userId) {
+		throw new Meteor.Error('error-invalid-user', 'Authentication required');
+	}
+	return userId;
+};
+
+const requireOwnedBot = async (ownerId: string, botUserId: string): Promise<BotRegistryRecord> => {
+	const record = await botRegistry.findOne({ _id: botUserId, ownerId });
+	if (!record) {
+		throw new Meteor.Error('error-not-allowed', 'This bot does not belong to the current account');
+	}
+	return record;
+};
+
+Meteor.methods({
+	/**
+	 * Creates a Rocket.Chat bot identity owned by the current account.
+	 * The generated password is never returned and cannot be used by the owner.
+	 */
+	async 'fansclubeBots.create'(name: string, username: string) {
+		const ownerId = requireUser();
+		check(name, String);
+		check(username, String);
+
+		const normalizedName = name.trim();
+		const normalizedUsername = username.trim().toLowerCase();
+		if (normalizedName.length < 2 || normalizedName.length > 80) {
+			throw new Meteor.Error('error-invalid-name', 'Bot name must contain between 2 and 80 characters');
+		}
+		if (!/^[a-z0-9][a-z0-9._-]{2,30}$/.test(normalizedUsername)) {
+			throw new Meteor.Error('error-invalid-username', 'Bot username must contain 3 to 31 lowercase letters, numbers, dots, underscores or hyphens');
+		}
+		if (!(await checkUsernameAvailability(normalizedUsername))) {
+			throw new Meteor.Error('error-field-unavailable', 'This bot username is already in use');
+		}
+
+		const botUserId = await Accounts.createUserAsync({
+			username: normalizedUsername,
+			password: randomBytes(48).toString('hex'),
+			globalRoles: ['bot'],
+			skipNewUserRolesSetting: true,
+			joinDefaultChannels: false,
+		});
+
+		try {
+			await Users.updateOne(
+				{ _id: botUserId },
+				{ $set: { type: 'bot', name: normalizedName, active: true } },
+			);
+			const now = new Date();
+			await botRegistry.insertOne({
+				_id: botUserId,
+				ownerId,
+				botUserId,
+				enabled: false,
+				roomIds: [],
+				createdAt: now,
+				updatedAt: now,
+			});
+		} catch (error) {
+			await Users.updateOne({ _id: botUserId }, { $set: { active: false } });
+			throw error;
+		}
+
+		return { botUserId, name: normalizedName, username: normalizedUsername, enabled: false, webhookConfigured: false, roomIds: [] };
+	},
+
+	async 'fansclubeBots.listMine'() {
+		const ownerId = requireUser();
+		const records = await botRegistry.find({ ownerId }).sort({ createdAt: -1 }).toArray();
+		const botUsers = await Users.find({ _id: { $in: records.map((record) => record.botUserId) } }, {
+			projection: { _id: 1, name: 1, username: 1, active: 1 },
+		}).toArray();
+		const byId = new Map(botUsers.map((user) => [user._id, user]));
+		return records.map((record) => {
+			const bot = byId.get(record.botUserId);
+			return {
+				botUserId: record.botUserId,
+				name: bot?.name || '',
+				username: bot?.username || '',
+				active: bot?.active === true,
+				enabled: record.enabled,
+				webhookConfigured: Boolean(record.webhookUrl),
+				roomIds: record.roomIds,
+				createdAt: record.createdAt,
+			};
+		});
+	},
+
+	async 'fansclubeBots.configureWebhook'(botUserId: string, webhookUrl: string) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		check(webhookUrl, String);
+		await requireOwnedBot(ownerId, botUserId);
+
+		let endpoint: URL;
+		try {
+			endpoint = new URL(webhookUrl.trim());
+		} catch {
+			throw new Meteor.Error('error-invalid-url', 'Invalid webhook URL');
+		}
+		if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.hash) {
+			throw new Meteor.Error('error-invalid-url', 'Webhook must be an HTTPS URL without embedded credentials or fragment');
+		}
+		if (!(await checkUrlForSsrf(endpoint.toString()))) {
+			throw new Meteor.Error('error-invalid-url', 'Webhook destination is not allowed');
+		}
+
+		await botRegistry.updateOne(
+			{ _id: botUserId, ownerId },
+			{ $set: { webhookUrl: endpoint.toString(), enabled: true, updatedAt: new Date() } },
+		);
+		return { botUserId, enabled: true, webhookConfigured: true };
+	},
+
+	async 'fansclubeBots.setEnabled'(botUserId: string, enabled: boolean) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		check(enabled, Boolean);
+		const record = await requireOwnedBot(ownerId, botUserId);
+		if (enabled && !record.webhookUrl) {
+			throw new Meteor.Error('error-webhook-not-configured', 'Configure a webhook before enabling this bot');
+		}
+		await botRegistry.updateOne({ _id: botUserId, ownerId }, { $set: { enabled, updatedAt: new Date() } });
+		return { botUserId, enabled };
+	},
+
+	async 'fansclubeBots.attachToRoom'(botUserId: string, roomId: string) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		check(roomId, String);
+		const record = await requireOwnedBot(ownerId, botUserId);
+		const [room, bot, owner, ownerSubscription] = await Promise.all([
+			Rooms.findOneById(roomId),
+			Users.findOneById(botUserId),
+			Users.findOneById(ownerId),
+			Subscriptions.findOneByRoomIdAndUserId(roomId, ownerId),
+		]);
+		if (!room || !bot || bot.type !== 'bot' || !owner || !ownerSubscription) {
+			throw new Meteor.Error('error-not-allowed', 'The owner must belong to the target channel and the bot must exist');
+		}
+		if (room.t !== 'c' && room.t !== 'p') {
+			throw new Meteor.Error('error-invalid-room', 'Bots can only be attached to channels and groups');
+		}
+		if (!(await hasPermissionAsync(ownerId, 'add-user-to-room', roomId))) {
+			throw new Meteor.Error('error-not-allowed', 'You do not have permission to add members to this channel');
+		}
+		const result = await addUserToRoom(roomId, bot, { _id: owner._id, username: owner.username || '' });
+		if (result === undefined) {
+			throw new Meteor.Error('error-bot-could-not-join', 'The channel rejected the bot membership');
+		}
+		await botRegistry.updateOne(
+			{ _id: botUserId, ownerId },
+			{ $addToSet: { roomIds: roomId }, $set: { updatedAt: new Date() } },
+		);
+		return { botUserId, roomId, attached: true, enabled: record.enabled };
+	},
+
+	async 'fansclubeBots.detachFromRoom'(botUserId: string, roomId: string) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		check(roomId, String);
+		await requireOwnedBot(ownerId, botUserId);
+		const bot = await Users.findOneById(botUserId);
+		if (!bot) {
+			throw new Meteor.Error('error-invalid-user', 'Bot not found');
+		}
+		await removeUserFromRoom(roomId, bot, { byUser: { _id: ownerId } as any });
+		await botRegistry.updateOne(
+			{ _id: botUserId, ownerId },
+			{ $pull: { roomIds: roomId }, $set: { updatedAt: new Date() } },
+		);
+		return { botUserId, roomId, detached: true };
+	},
+
+	async 'fansclubeBots.removeWebhook'(botUserId: string) {
+		const ownerId = requireUser();
+		check(botUserId, String);
+		await requireOwnedBot(ownerId, botUserId);
+		await botRegistry.updateOne(
+			{ _id: botUserId, ownerId },
+			{ $unset: { webhookUrl: '' }, $set: { enabled: false, updatedAt: new Date() } },
+		);
+		return { botUserId, enabled: false, webhookConfigured: false };
+	},
+});
