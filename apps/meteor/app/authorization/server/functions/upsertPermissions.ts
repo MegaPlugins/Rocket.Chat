@@ -12,6 +12,11 @@ export const upsertPermissions = async (): Promise<void> => {
 		await Permissions.create(permission._id, permission.roles);
 	}
 
+	// Enable the native own-integration permissions for regular users on existing workspaces too.
+	// The create() method intentionally leaves existing permission documents unchanged.
+	await Permissions.addRole('manage-own-outgoing-integrations', 'user');
+	await Permissions.addRole('manage-own-incoming-integrations', 'user');
+
 	const defaultRoles = [
 		{ name: 'admin', scope: 'Users', description: 'Admin' },
 		{ name: 'moderator', scope: 'Subscriptions', description: 'Moderator' },
