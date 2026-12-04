@@ -1,5 +1,5 @@
 import type { IIntegration, INewIncomingIntegration, INewOutgoingIntegration } from '@rocket.chat/core-typings';
-import { Integrations, IntegrationHistory, Subscriptions, Users } from '@rocket.chat/models';
+import { Integrations, IntegrationHistory, Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import { Random } from '@rocket.chat/random';
 import { Accounts } from 'meteor/accounts-base';
 import {
@@ -18,6 +18,7 @@ import { validateUsername } from '../../../lib/server/functions/validateUsername
 import { checkUrlForSsrf } from '../../../lib/server/functions/checkUrlForSsrf';
 import { getURL } from '../../../utils/server/getURL';
 import { getRoomByNameOrIdWithOptionToJoin } from '../../../lib/server/functions/getRoomByNameOrIdWithOptionToJoin';
+import { addUsersToRoomMethod } from '../../../lib/server/methods/addUsersToRoom';
 import type { Filter } from 'mongodb';
 
 import {
@@ -121,6 +122,28 @@ API.v1.addRoute(
 			const bot = await getOwnedFansClubeBot(this.userId, this.bodyParams.botId);
 			await Users.unsetLoginTokens(bot._id);
 			return API.v1.success({ revoked: true, botId: bot._id });
+		},
+	},
+);
+
+// The human owner can invite their own bot into a channel using normal room permissions.
+API.v1.addRoute(
+	'fansclube.bots.joinChannel',
+	{ authRequired: true, rateLimiterOptions: { numRequestsAllowed: 30, intervalTimeInMS: 60000 } },
+	{
+		async post() {
+			check(this.bodyParams, Match.ObjectIncluding({ botId: String, channel: String }));
+			const bot = await getOwnedFansClubeBot(this.userId, this.bodyParams.botId);
+			const channel = this.bodyParams.channel.trim().replace(/^#/, '');
+			const room = await Rooms.findOneByIdOrName(channel);
+			if (!room || room.t === 'd') {
+				throw new Meteor.Error('error-invalid-room', 'A channel or private group is required.');
+			}
+			if (!(await Subscriptions.findOneByRoomIdAndUserId(room._id, this.userId, { projection: { _id: 1 } }))) {
+				throw new Meteor.Error('error-owner-not-in-channel', 'The owner must already be a member of the channel.');
+			}
+			await addUsersToRoomMethod(this.userId, { rid: room._id, users: [bot.username] });
+			return API.v1.success({ joined: true, botId: bot._id, roomId: room._id, roomName: room.name });
 		},
 	},
 );
