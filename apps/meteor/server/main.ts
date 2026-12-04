@@ -21,6 +21,7 @@ import './lib/logger/startup';
 import '../lib/oauthRedirectUriServer';
 import './lib/pushConfig';
 import './features/EmailInbox/index';
+import './services/fansclube-protocol/messageEvents';
 
 await Promise.all([configureLogLevel(), registerServices(), startup()]);
 
