@@ -1,4 +1,5 @@
 import type { IIntegration, INewIncomingIntegration, INewOutgoingIntegration } from '@rocket.chat/core-typings';
+import type { Filter } from 'mongodb';
 import { Integrations, IntegrationHistory, Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import { Random } from '@rocket.chat/random';
 import { Accounts } from 'meteor/accounts-base';
@@ -19,7 +20,6 @@ import { checkUrlForSsrf } from '../../../lib/server/functions/checkUrlForSsrf';
 import { getURL } from '../../../utils/server/getURL';
 import { getRoomByNameOrIdWithOptionToJoin } from '../../../lib/server/functions/getRoomByNameOrIdWithOptionToJoin';
 import { addUsersToRoomMethod } from '../../../lib/server/methods/addUsersToRoom';
-import type { Filter } from 'mongodb';
 
 import {
 	mountIntegrationHistoryQueryBasedOnPermissions,
@@ -148,6 +148,19 @@ API.v1.addRoute(
 	},
 );
 
+const fansClubeIncomingScript = `class Script {
+	process_incoming_request({ request }) {
+		const payload = request && request.content;
+		if (!payload || payload.protocol !== "fansclube.bot.ui.v1") return { error: "invalid-fansclube-protocol" };
+		const message = payload.message;
+		if (!message || typeof message !== "object") return { error: "invalid-fansclube-message" };
+		const text = typeof message.text === "string" ? message.text.slice(0, 4000) : "";
+		const attachments = Array.isArray(message.attachments) ? message.attachments.slice(0, 8) : [];
+		if (!text && attachments.length === 0) return { error: "empty-fansclube-message" };
+		return { content: { text, attachments } };
+	}
+}`;
+
 const fansClubeResponseScript = `class Script {
 	prepare_outgoing_request({ request }) {
 		// Ignore messages emitted by bots/integrations to prevent webhook feedback loops.
@@ -208,7 +221,7 @@ API.v1.addRoute(
 				throw new Meteor.Error('error-fansclube-bot-not-in-channel', 'Invite the bot to this channel before creating its webhook pair.');
 			}
 
-			let incoming;
+			let incoming: Awaited<ReturnType<typeof addIncomingIntegration>> | undefined;
 			try {
 				incoming = await addIncomingIntegration(this.userId, {
 					type: 'webhook-incoming',
@@ -216,7 +229,9 @@ API.v1.addRoute(
 					enabled: true,
 					username: bot.username,
 					channel,
-					scriptEnabled: false,
+					scriptEnabled: true,
+					scriptEngine: 'isolated-vm',
+					script: fansClubeIncomingScript,
 					overrideDestinationChannelEnabled: false,
 				});
 				const outgoing = await addOutgoingIntegration(this.userId, {
