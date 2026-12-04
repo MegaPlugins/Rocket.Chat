@@ -26,6 +26,14 @@ No HEAD auditado de `fansclube-android-package`:
 
 Assim, a primeira versão do interpretador pode usar attachments e ações nativas, sem criar uma tela de bot separada. O componente comercial antigo do Android permanece como referência e não deve ser removido nesta etapa.
 
+## Propriedade e permissões — bloqueio de segurança identificado
+
+O Rocket.Chat já implementa `manage-own-incoming-integrations` e `manage-own-outgoing-integrations`, com filtragem por `_createdBy._id` em consulta, edição, exclusão, histórico e replay. Na versão-base, essas permissões são atribuídas somente a administradores.
+
+**Não conceder ainda essas permissões ao papel `user`.** A camada nativa valida quem criou a integração, mas não valida que o usuário proprietário da integração é também o proprietário da conta bot indicada em `username`. Sem esse vínculo, um usuário poderia criar uma integração própria usando a identidade de bot de outra pessoa. A habilitação para usuários comuns fica bloqueada até existir uma verificação de propriedade de bot aplicada no servidor e coberta por testes.
+
+Também foi endurecida a validação nativa para que integrações próprias não possam escutar `all_public_channels`, `all_private_groups` ou `all_direct_messages`; essas abrangências permanecem exclusivas de quem possui `manage-outgoing-integrations` geral. A permissão própria fica limitada a canais dos quais o criador participa.
+
 ## Contrato de saída do provedor
 
 O endpoint chamado pelo Outgoing Integration responde JSON com:
