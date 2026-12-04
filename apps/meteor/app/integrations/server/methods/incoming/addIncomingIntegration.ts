@@ -10,6 +10,7 @@ import _ from 'underscore';
 import { hasPermissionAsync, hasAllPermissionAsync } from '../../../../authorization/server/functions/hasPermission';
 import { notifyOnIntegrationChanged } from '../../../../lib/server/lib/notifyListener';
 import { validateScriptEngine, isScriptEngineFrozen } from '../../lib/validateScriptEngine';
+import { assertFansClubeBotIdentity } from '../../lib/assertFansClubeBotIdentity';
 
 const validChannelChars = ['@', '#'];
 
@@ -87,6 +88,10 @@ export const addIncomingIntegration = async (userId: string, integration: INewIn
 		throw new Meteor.Error('error-invalid-user', 'Invalid user', {
 			method: 'addIncomingIntegration',
 		});
+	}
+
+	if (!(await hasPermissionAsync(userId, 'manage-incoming-integrations'))) {
+		await assertFansClubeBotIdentity(userId, integration.username);
 	}
 
 	const integrationData: IIncomingIntegration = {
