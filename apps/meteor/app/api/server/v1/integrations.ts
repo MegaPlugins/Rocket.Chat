@@ -321,8 +321,6 @@ API.v1.addRoute(
 					channel,
 					urls: [providerUrl.toString()],
 					event: 'sendMessage',
-					triggerWords: ['!fc'],
-					triggerWordAnywhere: false,
 					token: Random.id(48),
 					scriptEnabled: true,
 					scriptEngine: 'isolated-vm',
