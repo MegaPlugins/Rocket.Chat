@@ -1,5 +1,5 @@
 import type { IIntegration, INewIncomingIntegration, INewOutgoingIntegration } from '@rocket.chat/core-typings';
-import { Integrations, IntegrationHistory, Users } from '@rocket.chat/models';
+import { Integrations, IntegrationHistory, Subscriptions, Users } from '@rocket.chat/models';
 import { Random } from '@rocket.chat/random';
 import { Accounts } from 'meteor/accounts-base';
 import {
@@ -17,6 +17,7 @@ import { Meteor } from 'meteor/meteor';
 import { validateUsername } from '../../../lib/server/functions/validateUsername';
 import { checkUrlForSsrf } from '../../../lib/server/functions/checkUrlForSsrf';
 import { getURL } from '../../../utils/server/getURL';
+import { getRoomByNameOrIdWithOptionToJoin } from '../../../lib/server/functions/getRoomByNameOrIdWithOptionToJoin';
 import type { Filter } from 'mongodb';
 
 import {
@@ -25,9 +26,7 @@ import {
 } from '../../../integrations/server/lib/mountQueriesBasedOnPermission';
 import { addIncomingIntegration } from '../../../integrations/server/methods/incoming/addIncomingIntegration';
 import { deleteIncomingIntegration } from '../../../integrations/server/methods/incoming/deleteIncomingIntegration';
-import { deleteIncomingIntegration } from '../../../integrations/server/methods/incoming/deleteIncomingIntegration';
 import { addOutgoingIntegration } from '../../../integrations/server/methods/outgoing/addOutgoingIntegration';
-import { deleteOutgoingIntegration } from '../../../integrations/server/methods/outgoing/deleteOutgoingIntegration';
 import { deleteOutgoingIntegration } from '../../../integrations/server/methods/outgoing/deleteOutgoingIntegration';
 import { API } from '../api';
 import { getPaginationItems } from '../helpers/getPaginationItems';
@@ -174,6 +173,11 @@ API.v1.addRoute(
 				!(await checkUrlForSsrf(providerUrl.toString()))
 			) {
 				throw new Meteor.Error('error-invalid-provider-url', 'Provider URL must be a public HTTPS endpoint.');
+			}
+
+			const room = await getRoomByNameOrIdWithOptionToJoin({ user: bot, nameOrId: channel, joinChannel: true });
+			if (!room || !(await Subscriptions.findOneByRoomIdAndUserId(room._id, bot._id, { projection: { _id: 1 } }))) {
+				throw new Meteor.Error('error-fansclube-bot-not-in-channel', 'Invite the bot to this channel before creating its webhook pair.');
 			}
 
 			let incoming;
