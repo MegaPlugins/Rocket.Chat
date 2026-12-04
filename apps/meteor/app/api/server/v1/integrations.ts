@@ -160,8 +160,64 @@ const fansClubeIncomingScript = `class Script {
 		const message = payload.message;
 		if (!message || typeof message !== "object") return { error: "invalid-fansclube-message" };
 		const text = typeof message.text === "string" ? message.text.slice(0, 4000) : "";
-		const attachments = Array.isArray(message.attachments) ? message.attachments.slice(0, 8) : [];
+		const source = Array.isArray(message.attachments) ? message.attachments.slice(0, 8) : [];
+		const attachments = [];
+		for (const item of source) {
+			if (!item || typeof item !== "object") continue;
+			const attachment = {};
+			for (const key of ["color", "title", "text", "author_name", "author_icon", "thumb_url", "image_url"]) {
+				if (typeof item[key] !== "string") continue;
+				if (["author_icon", "thumb_url", "image_url"].includes(key) && !item[key].startsWith("https://")) continue;
+				attachment[key] = item[key].slice(0, 2000);
+			}
+			if (Array.isArray(item.actions)) {
+				attachment.actions = item.actions.slice(0, 8).filter((action) =>
+					action && action.type === "button" &&
+					typeof action.text === "string" && action.text.length > 0 && action.text.length <= 120 &&
+					typeof action.msg === "string" && action.msg.length > 0 && action.msg.length <= 512
+				).map((action) => ({ type: "button", text: action.text, msg: action.msg }));
+			}
+			if (attachment.text || attachment.title || attachment.actions?.length) attachments.push(attachment);
+		}
 		if (!text && attachments.length === 0) return { error: "empty-fansclube-message" };
+		return { content: { text, attachments } };
+	}
+}`;
+
+const fansClubeResponseScript = `class Script {
+	prepare_outgoing_request({ request }) {
+		// Ignore messages emitted by bots/integrations to prevent webhook feedback loops.
+		if (request.data && request.data.bot) return false;
+		return request;
+	}
+	process_outgoing_response({ response }) {
+		if (!response || response.status_code < 200 || response.status_code >= 300) return false;
+		let payload;
+		try { payload = JSON.parse(response.content || ""); } catch (_error) { return false; }
+		if (!payload || payload.protocol !== "fansclube.bot.ui.v1") return false;
+		const message = payload.message;
+		if (!message || typeof message !== "object") return false;
+		const text = typeof message.text === "string" ? message.text.slice(0, 4000) : "";
+		const source = Array.isArray(message.attachments) ? message.attachments.slice(0, 8) : [];
+		const attachments = [];
+		for (const item of source) {
+			if (!item || typeof item !== "object") continue;
+			const attachment = {};
+			for (const key of ["color", "title", "text", "author_name", "author_icon", "thumb_url", "image_url"]) {
+				if (typeof item[key] !== "string") continue;
+				if (["author_icon", "thumb_url", "image_url"].includes(key) && !item[key].startsWith("https://")) continue;
+				attachment[key] = item[key].slice(0, 2000);
+			}
+			if (Array.isArray(item.actions)) {
+				attachment.actions = item.actions.slice(0, 8).filter((action) =>
+					action && action.type === "button" &&
+					typeof action.text === "string" && action.text.length > 0 && action.text.length <= 120 &&
+					typeof action.msg === "string" && action.msg.length > 0 && action.msg.length <= 512
+				).map((action) => ({ type: "button", text: action.text, msg: action.msg }));
+			}
+			if (attachment.text || attachment.title || attachment.actions?.length) attachments.push(attachment);
+		}
+		if (!text && attachments.length === 0) return false;
 		return { content: { text, attachments } };
 	}
 }`;
