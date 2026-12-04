@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
 import type { IMessage, IRoom } from '@rocket.chat/core-typings';
-import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
+import { Subscriptions, Users } from '@rocket.chat/models';
 
 import { checkUrlForSsrf } from '../../../app/lib/server/functions/checkUrlForSsrf';
 import { sendMessage } from '../../../app/lib/server/functions/sendMessage';
