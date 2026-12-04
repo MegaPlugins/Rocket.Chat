@@ -10,7 +10,7 @@ The legacy integration remains unchanged and can be compared during migration.
 
 These DDP methods are registered by `apps/meteor/server/methods/fansclubeBots.ts`:
 
-- `fansclubeBots.create(name, username)`: creates a bot identity with role/type `bot`, stores the current user as owner, and generates an undisclosed random password. Limit: 20 bots per owner.
+- `fansclubeBots.create(name, username)`: creates a bot identity with role/type `bot`, stores the current user as owner, and generates an undisclosed random password.
 - `fansclubeBots.listMine()`: returns only bots owned by the current user. It never returns webhook URLs.
 - `fansclubeBots.configureWebhook(botUserId, webhookUrl)`: only the owner can configure the bot's HTTPS webhook.
 - `fansclubeBots.setEnabled(botUserId, enabled)`: only the owner can enable or disable the configured integration.
