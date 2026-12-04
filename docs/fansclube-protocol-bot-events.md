@@ -114,9 +114,9 @@ A single `{"text":"..."}` response is also accepted. The adapter accepts at most
 
 ## Interactive webhook replies
 
-The webhook response supports native Rocket.Chat message attachments and action buttons. A reply message may include `msg` and `attachments`; supported safe fields include title/text, HTTPS image/video/link URLs, and button actions. Button actions use `msg_processing_type: sendMessage` and a FansClube command.
+The webhook response supports native Rocket.Chat message attachments and action buttons. A reply message may include `msg` and `attachments`; supported safe fields include title/text, HTTPS image/video/link URLs, and button actions. Button actions use `msg_processing_type: sendMessage` and may send any short message/payload defined by the bot owner. The `!fc <bot-id> ...` command convention is specific to the Automatizze bot 394, not a platform-level restriction.
 
-The Rocket.Chat adapter validates and bounds the response before calling the normal `sendMessage` pipeline. It preserves attachments instead of flattening buttons and media into plain text. The PHP receiver scopes generated action commands to the commercial bot ID, so two bots installed in the same room do not process each other's button actions. Unscoped `!fc` commands are accepted only in a direct conversation; channel/group interactions must be bot-scoped.
+The Rocket.Chat adapter validates and bounds the response before calling the normal `sendMessage` pipeline. It preserves attachments instead of flattening buttons and media into plain text. The Automatizze PHP receiver scopes its generated `!fc` action commands to the commercial bot ID, so two Automatizze bots installed in the same room do not process each other's button actions. Other webhook providers define their own action payloads and command conventions.
 
 The reference commercial flow is copied from the Android `FansClubeBotPresentation.tsx` implementation: presentation/media, plans, conditional payment-method selection, PIX generation and verification, support, language, and country. The card screen remains the same as the current Android implementation: it displays that card payment is not available yet. This does not implement a card processor.
 
