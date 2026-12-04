@@ -215,7 +215,7 @@ The returned bot credential authenticates as that bot account using standard Roc
   - Body: `{ "name": "Store assistant", "channel": "#vale-presente", "providerUrl": "https://provider.example/webhooks/fansclube" }`
   - Requires the bot to be a member of the selected channel. Public channels may be joined by the native join helper; private channels require the bot to be invited first.
   - Creates one native Incoming Integration and one native Outgoing Integration, both owned by the bot identity.
-  - The Outgoing Integration subscribes to `sendMessage`, uses the configured public HTTPS provider endpoint, and enables native retries.
+  - The Outgoing Integration subscribes to `sendMessage`, uses the configured public HTTPS provider endpoint, enables native retries, and is restricted by the `!fc` trigger word so unrelated channel messages do not invoke the provider.
   - The Outgoing response script accepts only `fansclube.bot.ui.v1` and converts `message.text` / `message.attachments` into a native Rocket.Chat message.
   - The Incoming Integration script also accepts only `fansclube.bot.ui.v1` and rejects malformed or empty message envelopes.
   - Bot-authored/integration-authored messages are excluded from the outgoing request script to prevent webhook feedback loops.
