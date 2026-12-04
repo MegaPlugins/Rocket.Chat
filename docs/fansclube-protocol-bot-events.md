@@ -55,7 +55,7 @@ The HMAC key is the random per-bot webhook secret supplied to configureWebhook. 
 HMAC-SHA256(webhook_secret, timestamp + "." + raw_request_body)
 ```
 
-The receiver must read the raw body, reject timestamps outside a short replay window (recommended five minutes), compare HMAC values in constant time, and persist `event_id` idempotently before processing.
+The receiver must read the raw body, reject timestamps outside a five-minute replay window, compare HMAC values in constant time, and persist `event_id` idempotently before processing. The current PHP receiver verifies the signature and timestamp; durable event-ID deduplication remains pending.
 
 ## Event body
 
@@ -99,7 +99,7 @@ The webhook may return JSON:
 }
 ```
 
-A single `{"text":"..."}` response is also accepted. The adapter accepts at most five text messages, each up to 4000 characters, and a response body up to 64 KiB. Replies are posted using the bot identity through Rocket.Chat's normal message pipeline.
+A single `{"text":"..."}` response is also accepted. The adapter accepts at most five text messages, each up to 4000 characters, and a response body up to 64 KiB. Replies are posted using the bot identity through Rocket.Chat's normal message pipeline. The current adapter renders text messages only; rich interactive attachments are not yet translated into native Rocket.Chat UI components.
 
 ## Current limitations / not yet verified
 
