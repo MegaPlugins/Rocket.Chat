@@ -12,6 +12,11 @@ export const upsertPermissions = async (): Promise<void> => {
 		await Permissions.create(permission._id, permission.roles);
 	}
 
+	// Existing workspaces keep their stored permission documents; add the scoped
+	// own-integration permissions to the bot role during startup as well.
+	await Permissions.addRole('manage-own-outgoing-integrations', 'bot');
+	await Permissions.addRole('manage-own-incoming-integrations', 'bot');
+
 	const defaultRoles = [
 		{ name: 'admin', scope: 'Users', description: 'Admin' },
 		{ name: 'moderator', scope: 'Subscriptions', description: 'Moderator' },
