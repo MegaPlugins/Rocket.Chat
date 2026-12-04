@@ -12,13 +12,13 @@ These DDP methods are registered by `apps/meteor/server/methods/fansclubeBots.ts
 
 - `fansclubeBots.create(name, username)`: creates a bot identity with role/type `bot`, stores the current user as owner, and generates an undisclosed random password.
 - `fansclubeBots.listMine()`: returns only bots owned by the current user. It never returns webhook URLs.
-- `fansclubeBots.configureWebhook(botUserId, webhookUrl)`: only the owner can configure the bot's HTTPS webhook.
+- `fansclubeBots.configureWebhook(botUserId, webhookUrl, webhookSecret)`: only the owner can configure the bot's HTTPS webhook and its independent HMAC secret.
 - `fansclubeBots.setEnabled(botUserId, enabled)`: only the owner can enable or disable the configured integration.
 - `fansclubeBots.attachToRoom(botUserId, roomId)`: only the owner can attach the bot, and must be a member with `add-user-to-joined-room` permission in the target channel/group.
 - `fansclubeBots.detachFromRoom(botUserId, roomId)`: only the owner can detach the bot.
 - `fansclubeBots.removeWebhook(botUserId)`: removes the URL and disables delivery; bot ownership and channel membership are retained.
 
-Registry collection: `rocketchat_fansclube_bot_registry`. The webhook URL is stored server-side and is not returned by the list method or exposed as a client setting.
+Registry collection: `rocketchat_fansclube_bot_registry`. The webhook URL and HMAC secret are stored server-side and are not returned by the list method or exposed as client settings.
 
 ## Webhook URL validation
 
@@ -49,10 +49,10 @@ Headers:
 - `X-FansClube-Timestamp: <unix-seconds>`
 - `X-FansClube-Signature: sha256=<hex-hmac>`
 
-For this first protocol slice, the HMAC key is the exact webhook URL configured for that bot. The provider already owns that URL and must use the same value to verify the signature. Signature input is:
+The HMAC key is the random per-bot webhook secret supplied to configureWebhook. It is never returned by listMine and is not the public URL. The provider stores the same secret in its private server configuration. Signature input is:
 
 ```
-HMAC-SHA256(webhook_url, timestamp + "." + raw_request_body)
+HMAC-SHA256(webhook_secret, timestamp + "." + raw_request_body)
 ```
 
 The receiver must read the raw body, reject timestamps outside a short replay window (recommended five minutes), compare HMAC values in constant time, and persist `event_id` idempotently before processing.
@@ -107,6 +107,6 @@ A single `{"text":"..."}` response is also accepted. The adapter accepts at most
 - The webhook URL is stored in the Rocket.Chat MongoDB registry; deployment security and database access controls remain essential.
 - The existing Rocket.Chat SSRF helper is used, but DNS rebinding resistance at the network transport layer has not been proven.
 - The server methods are implemented; a client settings screen for bot creation, webhook entry, and channel attachment has not yet been added.
-- No TypeScript build, unit test, integration test, or runtime test has been run in this change set.
-- The Automatizze receiver and its response contract have not yet been implemented.
+- The native event contract and PHP receiver have been connected in isolated branches, but no end-to-end runtime test has been run.
+- The PHP receiver currently converts plan/payment cards into readable text and command strings; native interactive attachment/button rendering is still pending.
 - The existing commercial/User Bot implementation has not been removed or modified.
