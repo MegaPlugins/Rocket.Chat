@@ -20,4 +20,9 @@ export const assertFansClubeBotIdentity = async (credentialUserId: string, integ
 	) {
 		throw new Meteor.Error('error-fansclube-bot-ownership-required', 'The credential must belong to the bot identity configured on this integration.');
 	}
+
+	const owner = await Users.findOneById(credentialUser.fansclubeBotOwnerId, { projection: { _id: 1, active: 1 } });
+	if (!owner?.active) {
+		throw new Meteor.Error('error-fansclube-bot-owner-inactive', 'The bot owner account is unavailable.');
+	}
 };
