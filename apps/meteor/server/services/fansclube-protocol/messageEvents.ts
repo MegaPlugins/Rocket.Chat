@@ -23,6 +23,7 @@ type BotRegistryRecord = {
 	ownerId: string;
 	botUserId: string;
 	webhookUrl?: string;
+	webhookSecret?: string;
 	enabled: boolean;
 	roomIds: string[];
 };
@@ -45,18 +46,18 @@ const botRegistry = db.collection<BotRegistryRecord>('rocketchat_fansclube_bot_r
 const isBotUser = (user: { roles?: string[]; type?: string } | null | undefined): boolean =>
 	Boolean(user && (user.type === 'bot' || user.roles?.includes('bot')));
 
-const signPayload = (webhookUrl: string, timestamp: string, body: string): string =>
-	`sha256=${createHmac('sha256', webhookUrl).update(`${timestamp}.${body}`, 'utf8').digest('hex')}`;
+const signPayload = (webhookSecret: string, timestamp: string, body: string): string =>
+	`sha256=${createHmac('sha256', webhookSecret).update(`${timestamp}.${body}`, 'utf8').digest('hex')}`;
 
 async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessageEvent, bot: any, room: IRoom): Promise<void> {
-	if (!record.webhookUrl || !(await checkUrlForSsrf(record.webhookUrl))) {
+	if (!record.webhookUrl || !record.webhookSecret || !(await checkUrlForSsrf(record.webhookUrl))) {
 		SystemLogger.warn('[FansClubeBot] Stored webhook URL failed destination validation.');
 		return;
 	}
 
 	const body = JSON.stringify(event);
 	const timestamp = Math.floor(Date.now() / 1000).toString();
-	const signature = signPayload(record.webhookUrl, timestamp, body);
+	const signature = signPayload(record.webhookSecret, timestamp, body);
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -155,7 +156,7 @@ callbacks.add(
 					Users.findOneById(record.botUserId, { projection: { username: 1, name: 1, roles: 1, type: 1, active: 1 } }),
 					Subscriptions.findOneByRoomIdAndUserId(room._id, record.botUserId, { projection: { _id: 1 } }),
 				]);
-				if (!bot || bot.active !== true || !isBotUser(bot) || !membership || !record.webhookUrl) {
+				if (!bot || bot.active !== true || !isBotUser(bot) || !membership || !record.webhookUrl || !record.webhookSecret) {
 					continue;
 				}
 
