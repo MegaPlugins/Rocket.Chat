@@ -1,8 +1,6 @@
 import type { IIntegration, INewIncomingIntegration, INewOutgoingIntegration } from '@rocket.chat/core-typings';
-import type { Filter } from 'mongodb';
 import { Integrations, IntegrationHistory, Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import { Random } from '@rocket.chat/random';
-import { Accounts } from 'meteor/accounts-base';
 import {
 	isIntegrationsCreateProps,
 	isIntegrationsHistoryProps,
@@ -12,16 +10,17 @@ import {
 	isIntegrationsListProps,
 } from '@rocket.chat/rest-typings';
 import { escapeRegExp } from '@rocket.chat/string-helpers';
+import { Accounts } from 'meteor/accounts-base';
 import { Match, check } from 'meteor/check';
 import { Meteor } from 'meteor/meteor';
+import type { Filter } from 'mongodb';
 
-import { checkUsernameAvailability } from '../../../lib/server/functions/checkUsernameAvailability';
-import { validateNameChars } from '../../../lib/server/functions/validateNameChars';
 import { checkUrlForSsrf } from '../../../lib/server/functions/checkUrlForSsrf';
-import { getURL } from '../../../utils/server/getURL';
+import { checkUsernameAvailability } from '../../../lib/server/functions/checkUsernameAvailability';
 import { getRoomByNameOrIdWithOptionToJoin } from '../../../lib/server/functions/getRoomByNameOrIdWithOptionToJoin';
 import { addUsersToRoomMethod } from '../../../lib/server/methods/addUsersToRoom';
-
+import { validateNameChars } from '../../../lib/server/functions/validateNameChars';
+import { getURL } from '../../../utils/server/getURL';
 import {
 	mountIntegrationHistoryQueryBasedOnPermissions,
 	mountIntegrationQueryBasedOnPermissions,
