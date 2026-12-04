@@ -30,9 +30,17 @@ import { addIncomingIntegration } from '../../../integrations/server/methods/inc
 import { deleteIncomingIntegration } from '../../../integrations/server/methods/incoming/deleteIncomingIntegration';
 import { addOutgoingIntegration } from '../../../integrations/server/methods/outgoing/addOutgoingIntegration';
 import { deleteOutgoingIntegration } from '../../../integrations/server/methods/outgoing/deleteOutgoingIntegration';
+import { assertFansClubeBotCredential } from '../../../integrations/server/lib/assertFansClubeBotIdentity';
 import { API } from '../api';
 import { getPaginationItems } from '../helpers/getPaginationItems';
 import { findOneIntegration } from '../lib/integrations';
+
+const assertProvisionedBotCredentialIfNeeded = async (userId: string): Promise<void> => {
+	const user = await Users.findOneById(userId, { projection: { roles: 1 } });
+	if (user?.roles?.includes('bot')) {
+		await assertFansClubeBotCredential(userId);
+	}
+};
 
 const issueFansClubeBotCredential = async (botId: string): Promise<string> => {
 	const stampedToken = await Accounts._generateStampedLoginToken();
@@ -370,6 +378,7 @@ API.v1.addRoute(
 	{
 		async get() {
 			const { userId, queryParams } = this;
+			await assertProvisionedBotCredentialIfNeeded(userId);
 
 			if (!queryParams.id || queryParams.id.trim() === '') {
 				return API.v1.failure('Invalid integration id.');
@@ -419,6 +428,7 @@ API.v1.addRoute(
 	},
 	{
 		async get() {
+			await assertProvisionedBotCredentialIfNeeded(this.userId);
 			const { offset, count } = await getPaginationItems(this.queryParams);
 			const { sort, fields, query } = await this.parseJsonQuery();
 			const { name, type } = this.queryParams;
@@ -470,6 +480,7 @@ API.v1.addRoute(
 	},
 	{
 		async post() {
+			await assertProvisionedBotCredentialIfNeeded(this.userId);
 			const { bodyParams } = this;
 
 			let integration: IIntegration | null = null;
@@ -528,6 +539,7 @@ API.v1.addRoute(
 	{ authRequired: true, validateParams: isIntegrationsGetProps },
 	{
 		async get() {
+			await assertProvisionedBotCredentialIfNeeded(this.userId);
 			const { integrationId, createdBy } = this.queryParams;
 			if (!integrationId) {
 				return API.v1.failure('The query parameter "integrationId" is required.');
