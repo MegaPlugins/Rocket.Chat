@@ -17,6 +17,7 @@ type BotRegistryRecord = {
 	ownerId: string;
 	botUserId: string;
 	webhookUrl?: string;
+	webhookSecret?: string;
 	enabled: boolean;
 	roomIds: string[];
 	createdAt: Date;
@@ -112,17 +113,18 @@ Meteor.methods({
 				username: bot?.username || '',
 				active: bot?.active === true,
 				enabled: record.enabled,
-				webhookConfigured: Boolean(record.webhookUrl),
+				webhookConfigured: Boolean(record.webhookUrl && record.webhookSecret),
 				roomIds: record.roomIds,
 				createdAt: record.createdAt,
 			};
 		});
 	},
 
-	async 'fansclubeBots.configureWebhook'(botUserId: string, webhookUrl: string) {
+	async 'fansclubeBots.configureWebhook'(botUserId: string, webhookUrl: string, webhookSecret: string) {
 		const ownerId = requireUser();
 		check(botUserId, String);
 		check(webhookUrl, String);
+		check(webhookSecret, String);
 		await requireOwnedBot(ownerId, botUserId);
 
 		let endpoint: URL;
@@ -137,10 +139,13 @@ Meteor.methods({
 		if (!(await checkUrlForSsrf(endpoint.toString()))) {
 			throw new Meteor.Error('error-invalid-url', 'Webhook destination is not allowed');
 		}
+		if (!/^[A-Za-z0-9_-]{32,128}$/.test(webhookSecret)) {
+			throw new Meteor.Error('error-invalid-webhook-secret', 'Webhook signing secret must contain 32 to 128 URL-safe characters');
+		}
 
 		await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
-			{ $set: { webhookUrl: endpoint.toString(), enabled: true, updatedAt: new Date() } },
+			{ $set: { webhookUrl: endpoint.toString(), webhookSecret, enabled: true, updatedAt: new Date() } },
 		);
 		return { botUserId, enabled: true, webhookConfigured: true };
 	},
@@ -150,7 +155,7 @@ Meteor.methods({
 		check(botUserId, String);
 		check(enabled, Boolean);
 		const record = await requireOwnedBot(ownerId, botUserId);
-		if (enabled && !record.webhookUrl) {
+		if (enabled && (!record.webhookUrl || !record.webhookSecret)) {
 			throw new Meteor.Error('error-webhook-not-configured', 'Configure a webhook before enabling this bot');
 		}
 		await botRegistry.updateOne({ _id: botUserId, ownerId }, { $set: { enabled, updatedAt: new Date() } });
@@ -214,7 +219,7 @@ Meteor.methods({
 		await requireOwnedBot(ownerId, botUserId);
 		await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
-			{ $unset: { webhookUrl: '' }, $set: { enabled: false, updatedAt: new Date() } },
+			{ $unset: { webhookUrl: '', webhookSecret: '' }, $set: { enabled: false, updatedAt: new Date() } },
 		);
 		return { botUserId, enabled: false, webhookConfigured: false };
 	},
