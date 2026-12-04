@@ -1,15 +1,15 @@
 import { randomBytes } from 'node:crypto';
 
-import { Users, Rooms, Subscriptions } from '@rocket.chat/models';
+import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import { Accounts } from 'meteor/accounts-base';
 import { check } from 'meteor/check';
 import { Meteor } from 'meteor/meteor';
 
+import { hasPermissionAsync } from '../../app/authorization/server/functions/hasPermission';
 import { addUserToRoom } from '../../app/lib/server/functions/addUserToRoom';
-import { removeUserFromRoom } from '../../app/lib/server/functions/removeUserFromRoom';
 import { checkUrlForSsrf } from '../../app/lib/server/functions/checkUrlForSsrf';
 import { checkUsernameAvailability } from '../../app/lib/server/functions/checkUsernameAvailability';
-import { hasPermissionAsync } from '../../app/authorization/server/functions/hasPermission';
+import { removeUserFromRoom } from '../../app/lib/server/functions/removeUserFromRoom';
 import { db } from '../database/utils';
 
 type BotRegistryRecord = {
@@ -53,6 +53,10 @@ Meteor.methods({
 		const ownerId = requireUser();
 		check(name, String);
 		check(username, String);
+
+		if ((await botRegistry.countDocuments({ ownerId })) >= 20) {
+			throw new Meteor.Error('error-bot-limit-reached', 'An account can create up to 20 bots');
+		}
 
 		const normalizedName = name.trim();
 		const normalizedUsername = username.trim().toLowerCase();
@@ -131,7 +135,7 @@ Meteor.methods({
 		} catch {
 			throw new Meteor.Error('error-invalid-url', 'Invalid webhook URL');
 		}
-		if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.hash) {
+		if (webhookUrl.length > 2048 || endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.hash) {
 			throw new Meteor.Error('error-invalid-url', 'Webhook must be an HTTPS URL without embedded credentials or fragment');
 		}
 		if (!(await checkUrlForSsrf(endpoint.toString()))) {
