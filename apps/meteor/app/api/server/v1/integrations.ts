@@ -255,7 +255,7 @@ API.v1.addRoute(
 					bot: { _id: bot._id, username: bot.username },
 					incoming: {
 						integrationId: incoming._id,
-						webhookUrl: getURL(`/hooks/${incoming._id}/${incoming.token}`, { full: true }),
+						webhookUrl: getURL(`/hooks/${incoming._id}/${incoming.token}`, { full: true, cdn: false }),
 					},
 					outgoing: {
 						integrationId: outgoing._id,
