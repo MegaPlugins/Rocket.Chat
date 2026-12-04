@@ -161,6 +161,8 @@ export interface IUser extends IRocketChatRecord {
 	type: string;
 	active: boolean;
 	username?: string;
+	/** Server-managed owner ID for a FansClube-provisioned bot identity. */
+	fansclubeBotOwnerId?: string;
 	nickname?: string;
 	name?: string;
 	services?: IUserServices;
