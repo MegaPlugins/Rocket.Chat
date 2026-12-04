@@ -181,7 +181,7 @@ The branch now contains server-side provisioning endpoints. They use Rocket.Chat
 
 ### Owner-authenticated provisioning
 
-All owner endpoints use normal Rocket.Chat REST authentication (`X-Auth-Token` and `X-User-Id`) for the human owner:
+All owner endpoints use normal Rocket.Chat REST authentication (`X-Auth-Token` and `X-User-Id`) for the human owner. Bot credentials cannot create subordinate bot identities:
 
 - `POST /api/v1/fansclube.bots.create`
   - Body: `{ "username": "my_store_bot", "name": "My Store" }`
