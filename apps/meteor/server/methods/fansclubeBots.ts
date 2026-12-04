@@ -120,10 +120,13 @@ Meteor.methods({
 		check(botUserId, String);
 		await requireOwnedBot(ownerId, botUserId);
 		const credential = createBotAccessToken();
-		await botRegistry.updateOne(
+		const result = await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
 			{ $set: { accessTokenHash: credential.hash, accessTokenPrefix: credential.prefix, updatedAt: new Date() } },
 		);
+		if (result.matchedCount !== 1) {
+			throw new Meteor.Error('error-not-allowed', 'Bot ownership changed before the credential operation completed');
+		}
 		return { botUserId, accessToken: credential.token, tokenPrefix: credential.prefix };
 	},
 
@@ -132,10 +135,13 @@ Meteor.methods({
 		const ownerId = requireUser();
 		check(botUserId, String);
 		await requireOwnedBot(ownerId, botUserId);
-		await botRegistry.updateOne(
+		const result = await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
 			{ $unset: { accessTokenHash: '', accessTokenPrefix: '' }, $set: { updatedAt: new Date() } },
 		);
+		if (result.matchedCount !== 1) {
+			throw new Meteor.Error('error-not-allowed', 'Bot ownership changed before the credential operation completed');
+		}
 		return { botUserId, revoked: true };
 	},
 
