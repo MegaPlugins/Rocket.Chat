@@ -1,7 +1,9 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
 import type { IMessage, IRoom } from '@rocket.chat/core-typings';
-import { Subscriptions, Users } from '@rocket.chat/models';
+import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
+import { check } from 'meteor/check';
+import { Meteor } from 'meteor/meteor';
 
 import { checkUrlForSsrf } from '../../../app/lib/server/functions/checkUrlForSsrf';
 import { sendMessage } from '../../../app/lib/server/functions/sendMessage';
@@ -33,7 +35,7 @@ type BotRegistryRecord = {
 type BotMessageEvent = {
 	protocol: typeof PROTOCOL_VERSION;
 	event_id: string;
-	event_type: 'message.received';
+	event_type: 'message.received' | 'conversation.opened';
 	occurred_at: string;
 	source: 'rocket.chat';
 	workspace: { url: string | null };
@@ -278,3 +280,44 @@ callbacks.add(
 	callbacks.priority.MEDIUM,
 	CALLBACK_ID,
 );
+
+// An authenticated member opens a one-to-one conversation with a native bot.
+// No synthetic user message is persisted and no provider-specific command is injected.
+const recentOpens = new Map<string, number>();
+Meteor.methods({
+	async 'fansclubeBots.openConversation'(roomId: string) {
+		check(roomId, String);
+		const senderId = Meteor.userId();
+		if (!senderId || roomId.length > 256) return { dispatched: false };
+		const room = await Rooms.findOneById(roomId);
+		const uids: string[] | undefined = room && room.t === 'd' ? (room as any).uids : undefined;
+		if (!room || !Array.isArray(uids) || uids.length !== 2 || !uids.includes(senderId)) return { dispatched: false };
+		const botId = uids.find((id) => id !== senderId);
+		if (!botId) return { dispatched: false };
+		const record = await botRegistry.findOne({ botUserId: botId, enabled: true });
+		if (!record?.webhookUrl || !record.webhookSecret) return { dispatched: false };
+		const [sender, bot, senderMembership, botMembership] = await Promise.all([
+			Users.findOneById(senderId), Users.findOneById(botId),
+			Subscriptions.findOneByRoomIdAndUserId(roomId, senderId),
+			Subscriptions.findOneByRoomIdAndUserId(roomId, botId),
+		]);
+		if (!sender || sender.active !== true || isBotUser(sender) || !bot || bot.active !== true || !isBotUser(bot) || !senderMembership || !botMembership) return { dispatched: false };
+		const now = Date.now();
+		const key = roomId + ':' + senderId;
+		if ((recentOpens.get(key) || 0) > now - 60000) return { dispatched: false };
+		for (const [id, time] of recentOpens) if (time <= now - 60000) recentOpens.delete(id);
+		if (recentOpens.size >= 10000) return { dispatched: false };
+		recentOpens.set(key, now);
+		const eventId = randomBytes(16).toString('hex');
+		const event: BotMessageEvent = {
+			protocol: PROTOCOL_VERSION, event_id: eventId, event_type: 'conversation.opened',
+			occurred_at: new Date(now).toISOString(), source: 'rocket.chat', workspace: { url: process.env.ROOT_URL || null },
+			bot: { user_id: botId, username: bot.username || null, owner_user_id: record.ownerId },
+			conversation: { room_id: roomId, room_type: 'd', room_name: null, thread_id: null },
+			message: { id: eventId, text: '', created_at: null },
+			sender: { user_id: senderId, username: sender.username || null },
+		};
+		await deliverBotMessageEvent(record, event, bot, room);
+		return { dispatched: true };
+	},
+});
