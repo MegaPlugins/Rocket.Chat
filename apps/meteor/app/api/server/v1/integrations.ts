@@ -207,7 +207,9 @@ const fansClubeResponseScript = `class Script {
 		return request;
 	}
 	process_outgoing_response({ response }) {
-		if (!response || response.status_code < 200 || response.status_code >= 300) return false;
+		if (!response) return false;
+		// Leave non-2xx responses unhandled so Rocket.Chat native retry logic runs.
+		if (response.status_code < 200 || response.status_code >= 300) return;
 		let payload;
 		try { payload = JSON.parse(response.content || ""); } catch (_error) { return false; }
 		if (!payload || payload.protocol !== "fansclube.bot.ui.v1") return false;
