@@ -54,10 +54,6 @@ Meteor.methods({
 		check(name, String);
 		check(username, String);
 
-		if ((await botRegistry.countDocuments({ ownerId })) >= 20) {
-			throw new Meteor.Error('error-bot-limit-reached', 'An account can create up to 20 bots');
-		}
-
 		const normalizedName = name.trim();
 		const normalizedUsername = username.trim().toLowerCase();
 		if (normalizedName.length < 2 || normalizedName.length > 80) {
