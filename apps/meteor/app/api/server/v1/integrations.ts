@@ -15,7 +15,8 @@ import { escapeRegExp } from '@rocket.chat/string-helpers';
 import { Match, check } from 'meteor/check';
 import { Meteor } from 'meteor/meteor';
 
-import { validateUsername } from '../../../lib/server/functions/validateUsername';
+import { checkUsernameAvailability } from '../../../lib/server/functions/checkUsernameAvailability';
+import { validateNameChars } from '../../../lib/server/functions/validateNameChars';
 import { checkUrlForSsrf } from '../../../lib/server/functions/checkUrlForSsrf';
 import { getURL } from '../../../utils/server/getURL';
 import { getRoomByNameOrIdWithOptionToJoin } from '../../../lib/server/functions/getRoomByNameOrIdWithOptionToJoin';
@@ -61,10 +62,10 @@ API.v1.addRoute(
 			check(this.bodyParams, Match.ObjectIncluding({ username: String, name: String }));
 			const username = this.bodyParams.username.trim().toLowerCase();
 			const name = this.bodyParams.name.trim();
-			if (!validateUsername(username) || username.length < 2 || username.length > 32 || !name || name.length > 80) {
+			if (username.length < 2 || username.length > 32 || !name || name.length > 80 || !validateNameChars(name)) {
 				throw new Meteor.Error('error-invalid-bot-profile', 'Invalid bot username or display name.');
 			}
-			if (await Users.findOneByUsernameIgnoringCase(username, { projection: { _id: 1 } })) {
+			if (!(await checkUsernameAvailability(username))) {
 				throw new Meteor.Error('error-username-already-in-use', 'The bot username is already in use.');
 			}
 
