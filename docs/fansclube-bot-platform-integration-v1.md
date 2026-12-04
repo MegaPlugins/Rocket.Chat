@@ -147,7 +147,7 @@ The integration owner, bot identity, and messaging user are distinct concepts.
 - Secrets must be generated, stored, rotated, and revoked server-side. Do not expose integration secrets or provider credentials to the Android client.
 - Authentication for a provider-to-FansClube callback must be independent from the credential used by a bot account to authenticate to Rocket.Chat.
 
-The current Rocket.Chat own-integration permissions filter integrations by their `_createdBy._id`, but the stock implementation does not by itself prove that the creator controls the integration's configured `username` bot identity. Therefore, do not grant own-integration permissions to ordinary users until the bot-ownership binding is enforced server-side and covered by tests.
+Rocket.Chat's native own-integration permissions filter records by `_createdBy._id`. This branch adds a separate server-managed bot-owner relation and checks that the authenticated bot credential matches the integration's configured `username`; the permission is assigned to the bot role, not to ordinary human users. This code still requires targeted tests before being treated as validated.
 
 ## 7. Public third-party integration model
 
@@ -173,29 +173,81 @@ The shared commercial engine must not depend on Telegram or FansClube internals.
 
 This document does not change or remove existing Telegram integrations or commercial endpoints.
 
-## 9. Current implementation status and next engineering gates
+## 9. Bot provisioning and credential lifecycle
 
-Implemented in the current Rocket.Chat branch:
+The branch now contains server-side provisioning endpoints. They use Rocket.Chat user identities and native login-token storage; they do not create a parallel bot registry.
 
-- Provider-neutral direction is recorded in this contract.
-- Native integration routes and ownership filtering have been identified in source.
-- User-owned Outgoing Integrations are prevented from subscribing to workspace-wide scopes in `validateOutgoingIntegration`.
-- A targeted end-to-end test was added for rejection of `all_public_channels` when using own-integration permissions.
+### Owner-authenticated provisioning
+
+All owner endpoints use normal Rocket.Chat REST authentication (`X-Auth-Token` and `X-User-Id`) for the human owner:
+
+- `POST /api/v1/fansclube.bots.create`
+  - Body: `{ "username": "my_store_bot", "name": "My Store" }`
+  - Creates a Rocket.Chat account with the native `bot` role.
+  - Writes the server-managed `fansclubeBotOwnerId` relation on that bot identity.
+  - Issues a random login credential and returns it once as `accessToken`.
+  - The response is marked `Cache-Control: no-store`.
+- `GET /api/v1/fansclube.bots.list`
+  - Lists only bot identities owned by the authenticated user.
+  - Never returns previously issued credentials.
+- `POST /api/v1/fansclube.bots.rotateCredential`
+  - Body: `{ "botId": "..." }`
+  - Verifies ownership, invalidates all existing login tokens for that dedicated bot account, and returns a replacement credential once.
+- `POST /api/v1/fansclube.bots.revokeCredential`
+  - Body: `{ "botId": "..." }`
+  - Invalidates all login credentials for that bot identity.
+  - This does not revoke Incoming Webhook URLs or Outgoing Integration secrets; those are separate native integration credentials and must be removed through the native integration API when they also need revocation.
+
+The `fansclubeBotOwnerId` property is server-managed and is not accepted from user-supplied request bodies. It is not included in the normal public user profile projection.
+
+### Bot-authenticated integration provisioning
+
+The returned bot credential authenticates as that bot account using standard Rocket.Chat REST authentication. The bot role receives only the native `manage-own-incoming-integrations` and `manage-own-outgoing-integrations` permissions for its own integration records; it does not receive administrator permissions.
+
+- `POST /api/v1/fansclube.bots.createIntegrationPair`
+  - Authenticate using the bot's `accessToken` and `X-User-Id`.
+  - Body: `{ "name": "Store assistant", "channel": "#vale-presente", "providerUrl": "https://provider.example/webhooks/fansclube" }`
+  - Requires the bot to be a member of the selected channel. Public channels may be joined by the native join helper; private channels require the bot to be invited first.
+  - Creates one native Incoming Integration and one native Outgoing Integration, both owned by the bot identity.
+  - The Outgoing Integration subscribes to `sendMessage`, uses the configured public HTTPS provider endpoint, and enables native retries.
+  - The Outgoing response script accepts only `fansclube.bot.ui.v1` and converts `message.text` / `message.attachments` into a native Rocket.Chat message.
+  - Bot-authored/integration-authored messages are excluded from the outgoing request script to prevent webhook feedback loops.
+  - Returns the Incoming Webhook URL and the Outgoing Integration secret once. Store both securely; they are not returned by the bot-list endpoint.
+
+### Integration ownership enforcement
+
+The native integration creator is the bot account authenticated by the provider. The configured `username` must match that exact bot account, and the server checks that it has a server-managed owner relation. This prevents a bot credential from creating or updating an integration that publishes as another user's bot.
+
+The own-integration permissions are assigned to the Rocket.Chat `bot` role, not to all regular human users. The ownership assertion rejects ordinary or legacy bot accounts that do not have the server-managed FansClube owner relation. Workspace-wide scopes remain unavailable to own integrations.
+
+For Outgoing Integrations created with the own-integration permission, provider endpoints must use HTTPS, may not contain embedded URL credentials or nonstandard ports, and are checked by Rocket.Chat's existing SSRF URL validator. The pair-provisioning endpoint applies the same rule.
+
+
+Implemented in the current Rocket.Chat branch (code changes committed; not yet built or run):
+
+- Provider-neutral direction and `fansclube.bot.ui.v1` response contract.
+- Native integration routes and ownership filtering.
+- Server-managed bot owner relation on the Rocket.Chat user model.
+- Owner-authenticated bot creation, listing, credential rotation, and credential revocation endpoints.
+- Bot-authenticated creation of a native Incoming/Outgoing pair.
+- Bot ownership assertion on Incoming create/update and Outgoing create/update.
+- Own integration permissions assigned to the bot role, with a startup permission migration for existing workspaces.
+- Restriction of own Outgoing Integrations to specific joined channels, not workspace-wide scopes.
+- HTTPS and SSRF validation for own Outgoing Integration destinations.
+- Provider response script for the generic UI protocol and suppression of bot-message feedback loops.
+- Existing end-to-end test source for rejecting workspace-wide own-integration scope.
 
 Not yet implemented or proven:
 
-- Server-side binding between the owner and the configured bot identity.
-- Safe bot account provisioning and bot-scoped credential issuance.
-- Enabling ordinary users to manage their own Incoming/Outgoing Integrations.
-- Automated creation and rotation of the Incoming/Outgoing pair.
-- Complete request authentication/signature contract for external providers.
+- Bot invitation workflow for private channels; the current pair endpoint requires the bot to already be a member there.
+- A provider-facing sample server and signed request/replay verification beyond the native Outgoing token field.
+- Dedicated tests for bot provisioning, ownership spoofing, credential rotation/revocation, pair rollback, and protocol rendering.
 - End-to-end delivery and response tests using an independently hosted provider.
-- Full public developer documentation with exact tested request/response examples.
-- Rich UI components beyond the client renderer's already-supported native message/attachment/action capabilities.
+- Build, runtime, deployment, or production behavior.
 
-No claim of successful build, runtime deployment, or end-to-end test is made by this document.
+No build, test, runtime deployment, or homologation has been executed as part of these changes. The code is not yet declared validated.
 
-## 10. Reference implementation paths
+## 11. Reference implementation paths
 
 Rocket.Chat:
 
