@@ -3,6 +3,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import type { IMessage, IRoom } from '@rocket.chat/core-typings';
 import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
 
+import { checkUrlForSsrf } from '../../../app/lib/server/functions/checkUrlForSsrf';
 import { sendMessage } from '../../../app/lib/server/functions/sendMessage';
 import { callbacks } from '../../../lib/callbacks';
 import { db } from '../../database/utils';
@@ -48,7 +49,8 @@ const signPayload = (webhookUrl: string, timestamp: string, body: string): strin
 	`sha256=${createHmac('sha256', webhookUrl).update(`${timestamp}.${body}`, 'utf8').digest('hex')}`;
 
 async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessageEvent, bot: any, room: IRoom): Promise<void> {
-	if (!record.webhookUrl) {
+	if (!record.webhookUrl || !(await checkUrlForSsrf(record.webhookUrl))) {
+		SystemLogger.warn('[FansClubeBot] Stored webhook URL failed destination validation.');
 		return;
 	}
 
