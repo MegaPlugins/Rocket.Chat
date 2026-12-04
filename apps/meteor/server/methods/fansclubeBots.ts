@@ -10,6 +10,7 @@ import { addUserToRoom } from '../../app/lib/server/functions/addUserToRoom';
 import { checkUrlForSsrf } from '../../app/lib/server/functions/checkUrlForSsrf';
 import { checkUsernameAvailability } from '../../app/lib/server/functions/checkUsernameAvailability';
 import { removeUserFromRoom } from '../../app/lib/server/functions/removeUserFromRoom';
+import { addUserRolesAsync } from '../lib/roles/addUserRoles';
 import { db } from '../database/utils';
 
 type BotRegistryRecord = {
@@ -70,12 +71,11 @@ Meteor.methods({
 		const botUserId = await Accounts.createUserAsync({
 			username: normalizedUsername,
 			password: randomBytes(48).toString('hex'),
-			globalRoles: ['bot'],
-			skipNewUserRolesSetting: true,
 			joinDefaultChannels: false,
 		});
 
 		try {
+			await addUserRolesAsync(botUserId, ['bot']);
 			await Users.updateOne(
 				{ _id: botUserId },
 				{ $set: { type: 'bot', name: normalizedName, active: true } },
