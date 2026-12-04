@@ -20,6 +20,7 @@ import { checkUsernameAvailability } from '../../../lib/server/functions/checkUs
 import { getRoomByNameOrIdWithOptionToJoin } from '../../../lib/server/functions/getRoomByNameOrIdWithOptionToJoin';
 import { addUsersToRoomMethod } from '../../../lib/server/methods/addUsersToRoom';
 import { validateNameChars } from '../../../lib/server/functions/validateNameChars';
+import { validateUsername } from '../../../lib/server/functions/validateUsername';
 import { getURL } from '../../../utils/server/getURL';
 import {
 	mountIntegrationHistoryQueryBasedOnPermissions,
@@ -65,7 +66,7 @@ API.v1.addRoute(
 			check(this.bodyParams, Match.ObjectIncluding({ username: String, name: String }));
 			const username = this.bodyParams.username.trim().toLowerCase();
 			const name = this.bodyParams.name.trim();
-			if (username.length < 2 || username.length > 32 || !name || name.length > 80 || !validateNameChars(name)) {
+			if (!validateUsername(username) || username.length < 2 || username.length > 32 || !name || name.length > 80 || !validateNameChars(name)) {
 				throw new Meteor.Error('error-invalid-bot-profile', 'Invalid bot username or display name.');
 			}
 			if (!(await checkUsernameAvailability(username))) {
