@@ -139,6 +139,9 @@ API.v1.addRoute(
 		async post() {
 			check(this.bodyParams, Match.ObjectIncluding({ botId: String, channel: String }));
 			const bot = await getOwnedFansClubeBot(this.userId, this.bodyParams.botId);
+			if (!bot.username) {
+				throw new Meteor.Error('error-invalid-bot-identity', 'Bot username is unavailable.');
+			}
 			const channel = this.bodyParams.channel.trim().replace(/^#/, '');
 			const room = await Rooms.findOneByIdOrName(channel);
 			if (!room || room.t === 'd') {
