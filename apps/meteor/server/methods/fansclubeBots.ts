@@ -218,7 +218,7 @@ Meteor.methods({
 				username: bot?.username || '',
 				active: bot?.active === true,
 				enabled: record.enabled,
-				webhookConfigured: Boolean(record.webhookUrl && record.webhookSecret),
+				webhookConfigured: Boolean(record.webhookUrl && record.accessTokenSecret),
 				tokenConfigured: Boolean(record.accessTokenSecret),
 				tokenPrefix: record.accessTokenPrefix,
 				ownershipTransferPending: Boolean(record.pendingOwnerId),
