@@ -5,6 +5,7 @@ on:
     branches:
       - fansclube-webhook-bot-integration
       - fansclube-bot-token-transfer
+      - fansclube-v28-token-only
     paths-ignore:
       - '**.md'
       - 'yarn.lock'
