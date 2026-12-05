@@ -12,13 +12,13 @@ These DDP methods are registered by `apps/meteor/server/methods/fansclubeBots.ts
 
 - `fansclubeBots.create(name, username)`: creates a bot identity with role/type `bot`, stores the current user as owner, and generates an undisclosed random password.
 - `fansclubeBots.listMine()`: returns only bots owned by the current user. It never returns webhook URLs.
-- `fansclubeBots.configureWebhook(botUserId, webhookUrl, webhookSecret)`: only the owner can configure the bot's HTTPS webhook and its independent HMAC secret.
+- `fansclubeBots.configureWebhook(botUserId, webhookUrl)`: only the owner can configure the bot's HTTPS webhook. The bot's individual ID token is sent automatically as an HTTP Bearer credential.
 - `fansclubeBots.setEnabled(botUserId, enabled)`: only the owner can enable or disable the configured integration.
 - `fansclubeBots.attachToRoom(botUserId, roomId)`: only the owner can attach the bot, and must be a member with `add-user-to-joined-room` permission in the target channel/group.
 - `fansclubeBots.detachFromRoom(botUserId, roomId)`: only the owner can detach the bot.
 - `fansclubeBots.removeWebhook(botUserId)`: removes the URL and disables delivery; bot ownership and channel membership are retained.
 
-Registry collection: `rocketchat_fansclube_bot_registry`. The webhook URL and HMAC secret are stored server-side and are not returned by the list method or exposed as client settings.
+Registry collection: `rocketchat_fansclube_bot_registry`. The webhook URL and bot token secret are stored server-side and are not returned by the list method or exposed as client settings.
 
 ## Webhook URL validation
 
@@ -49,13 +49,7 @@ Headers:
 - `X-FansClube-Timestamp: <unix-seconds>`
 - `X-FansClube-Signature: sha256=<hex-hmac>`
 
-The HMAC key is the random per-bot webhook secret supplied to configureWebhook. It is never returned by listMine and is not the public URL. The provider stores the same secret in its private server configuration. Signature input is:
-
-```
-HMAC-SHA256(webhook_secret, timestamp + "." + raw_request_body)
-```
-
-The receiver must read the raw body, reject timestamps outside a five-minute replay window, compare HMAC values in constant time, and persist `event_id` idempotently before processing. The current PHP receiver verifies the signature and timestamp; durable event-ID deduplication remains pending.
+Authentication uses one individual bearer token in the format `RocketChatUserId:secret`. Rocket.Chat sends it as `Authorization: Bearer <token>`. The receiver compares the complete token with its private per-commercial-bot configuration using a constant-time comparison and verifies that the ID prefix matches `bot.user_id`. There is no webhook HMAC, timestamp signature, separate bot username credential, or administrative Rocket.Chat API lookup. Keep the token private and rotate it if exposed. HTTPS is mandatory.
 
 ## Event body
 
