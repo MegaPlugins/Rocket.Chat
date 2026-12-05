@@ -18,8 +18,7 @@ type BotRegistryRecord = {
 	ownerId: string;
 	botUserId: string;
 	webhookUrl?: string;
-	webhookSecret?: string;
-	accessTokenHash?: string;
+	accessTokenSecret?: string;
 	accessTokenPrefix?: string;
 	pendingOwnerId?: string;
 	ownershipTransferRequestedAt?: Date;
@@ -35,9 +34,9 @@ void botRegistry.createIndex({ ownerId: 1, createdAt: -1 });
 void botRegistry.createIndex({ enabled: 1, roomIds: 1 });
 
 
-const createBotAccessToken = (): { token: string; hash: string; prefix: string } => {
-	const token = `fcb_${randomBytes(32).toString('base64url')}`;
-	return { token, hash: createHash('sha256').update(token).digest('hex'), prefix: token.slice(0, 12) };
+const createBotAccessToken = (botUserId: string): { token: string; secret: string; prefix: string } => {
+	const secret = createHash('sha256').update(randomBytes(32)).digest('hex');
+	return { token: `${botUserId}:${secret}`, secret, prefix: `${botUserId}:` };
 };
 
 const requireUser = (): string => {
@@ -78,11 +77,11 @@ Meteor.methods({
 			throw new Meteor.Error('error-field-unavailable', 'This bot username is already in use');
 		}
 
-		const accessToken = createBotAccessToken();
 		const botUserId = await Accounts.createUserAsync({
 			username: normalizedUsername,
 			password: randomBytes(48).toString('hex'),
 		});
+		const accessToken = createBotAccessToken(botUserId);
 
 		try {
 			await addUserRolesAsync(botUserId, ['bot']);
@@ -95,7 +94,7 @@ Meteor.methods({
 				_id: botUserId,
 				ownerId,
 				botUserId,
-				accessTokenHash: accessToken.hash,
+				accessTokenSecret: accessToken.secret,
 				accessTokenPrefix: accessToken.prefix,
 				enabled: false,
 				roomIds: [],
@@ -119,10 +118,10 @@ Meteor.methods({
 		const ownerId = requireUser();
 		check(botUserId, String);
 		await requireOwnedBot(ownerId, botUserId);
-		const credential = createBotAccessToken();
+		const credential = createBotAccessToken(botUserId);
 		const result = await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
-			{ $set: { accessTokenHash: credential.hash, accessTokenPrefix: credential.prefix, updatedAt: new Date() } },
+			{ $set: { accessTokenSecret: credential.secret, accessTokenPrefix: credential.prefix, updatedAt: new Date() } },
 		);
 		if (result.matchedCount !== 1) {
 			throw new Meteor.Error('error-not-allowed', 'Bot ownership changed before the credential operation completed');
@@ -137,7 +136,7 @@ Meteor.methods({
 		await requireOwnedBot(ownerId, botUserId);
 		const result = await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
-			{ $unset: { accessTokenHash: '', accessTokenPrefix: '' }, $set: { updatedAt: new Date() } },
+			{ $unset: { accessTokenSecret: '', accessTokenPrefix: '' }, $set: { updatedAt: new Date() } },
 		);
 		if (result.matchedCount !== 1) {
 			throw new Meteor.Error('error-not-allowed', 'Bot ownership changed before the credential operation completed');
@@ -182,7 +181,7 @@ Meteor.methods({
 				$set: { ownerId: newOwnerId, enabled: false, updatedAt: new Date() },
 				$unset: {
 					pendingOwnerId: '', ownershipTransferRequestedAt: '',
-					accessTokenHash: '', accessTokenPrefix: '', webhookSecret: '',
+					accessTokenSecret: '', accessTokenPrefix: '',
 				},
 			},
 		);
@@ -220,7 +219,7 @@ Meteor.methods({
 				active: bot?.active === true,
 				enabled: record.enabled,
 				webhookConfigured: Boolean(record.webhookUrl && record.webhookSecret),
-				tokenConfigured: Boolean(record.accessTokenHash),
+				tokenConfigured: Boolean(record.accessTokenSecret),
 				tokenPrefix: record.accessTokenPrefix,
 				ownershipTransferPending: Boolean(record.pendingOwnerId),
 				roomIds: record.roomIds,
@@ -229,12 +228,12 @@ Meteor.methods({
 		});
 	},
 
-	async 'fansclubeBots.configureWebhook'(botUserId: string, webhookUrl: string, webhookSecret: string) {
+	async 'fansclubeBots.configureWebhook'(botUserId: string, webhookUrl: string) {
 		const ownerId = requireUser();
 		check(botUserId, String);
 		check(webhookUrl, String);
-		check(webhookSecret, String);
-		await requireOwnedBot(ownerId, botUserId);
+		const record = await requireOwnedBot(ownerId, botUserId);
+		if (!record.accessTokenSecret) throw new Meteor.Error('error-token-not-configured', 'Generate a bot token before configuring the webhook');
 
 		let endpoint: URL;
 		try {
@@ -248,13 +247,9 @@ Meteor.methods({
 		if (!(await checkUrlForSsrf(endpoint.toString()))) {
 			throw new Meteor.Error('error-invalid-url', 'Webhook destination is not allowed');
 		}
-		if (!/^[A-Za-z0-9_-]{32,128}$/.test(webhookSecret)) {
-			throw new Meteor.Error('error-invalid-webhook-secret', 'Webhook signing secret must contain 32 to 128 URL-safe characters');
-		}
-
 		await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
-			{ $set: { webhookUrl: endpoint.toString(), webhookSecret, enabled: true, updatedAt: new Date() } },
+			{ $set: { webhookUrl: endpoint.toString(), enabled: true, updatedAt: new Date() } },
 		);
 		return { botUserId, enabled: true, webhookConfigured: true };
 	},
@@ -264,7 +259,7 @@ Meteor.methods({
 		check(botUserId, String);
 		check(enabled, Boolean);
 		const record = await requireOwnedBot(ownerId, botUserId);
-		if (enabled && (!record.webhookUrl || !record.webhookSecret)) {
+		if (enabled && (!record.webhookUrl || !record.accessTokenSecret)) {
 			throw new Meteor.Error('error-webhook-not-configured', 'Configure a webhook before enabling this bot');
 		}
 		await botRegistry.updateOne({ _id: botUserId, ownerId }, { $set: { enabled, updatedAt: new Date() } });
@@ -328,7 +323,7 @@ Meteor.methods({
 		await requireOwnedBot(ownerId, botUserId);
 		await botRegistry.updateOne(
 			{ _id: botUserId, ownerId },
-			{ $unset: { webhookUrl: '', webhookSecret: '' }, $set: { enabled: false, updatedAt: new Date() } },
+			{ $unset: { webhookUrl: '' }, $set: { enabled: false, updatedAt: new Date() } },
 		);
 		return { botUserId, enabled: false, webhookConfigured: false };
 	},
