@@ -43,7 +43,7 @@ type BotMessageEvent = {
 	bot: { user_id: string; username: string | null; owner_user_id: string };
 	conversation: { room_id: string; room_type: string; room_name: string | null; thread_id: string | null };
 	message: { id: string; text: string; created_at: string | null };
-	sender: { user_id: string; username: string | null };
+	sender: { user_id: string; username: string | null; locale?: string };
 };
 
 const botRegistry = db.collection<BotRegistryRecord>('rocketchat_fansclube_bot_registry');
@@ -226,7 +226,7 @@ callbacks.add(
 				return;
 			}
 
-			const sender = await Users.findOneById(senderId, { projection: { username: 1, roles: 1, type: 1 } });
+			const sender = await Users.findOneById(senderId, { projection: { username: 1, roles: 1, type: 1, language: 1 } });
 			if (isBotUser(sender)) {
 				return;
 			}
@@ -266,6 +266,7 @@ callbacks.add(
 					sender: {
 						user_id: senderId,
 						username: sender?.username || message.u.username || null,
+						locale: sender?.language,
 					},
 				};
 
@@ -354,7 +355,7 @@ async function operateBotConversation(roomId: string, senderId: string | null, o
 			bot: { user_id: botId, username: bot.username || null, owner_user_id: record.ownerId },
 			conversation: { room_id: roomId, room_type: 'd', room_name: null, thread_id: null },
 			message: { id: eventId, text: '', created_at: null },
-			sender: { user_id: senderId, username: sender.username || null },
+			sender: { user_id: senderId, username: sender.username || null, locale: sender.language },
 		};
 		const dispatched = await deliverBotMessageEvent(record, event, bot, room);
 		if (dispatched) await conversationState.updateOne({ _id: key, lock }, { $set: { presented: true } });
@@ -409,7 +410,7 @@ Meteor.methods({
 			bot: { user_id: botId, username: bot.username || null, owner_user_id: record.ownerId },
 			conversation: { room_id: roomId, room_type: 'd', room_name: null, thread_id: null },
 			message: { id: eventId, text: dispatchedText, created_at: null },
-			sender: { user_id: senderId, username: sender.username || null },
+			sender: { user_id: senderId, username: sender.username || null, locale: sender.language },
 		};
 		const dispatched = await deliverBotMessageEvent(record, event, bot, context.room);
 		if (!dispatched) throw new Meteor.Error('error-fansclube-webhook-delivery-failed');
