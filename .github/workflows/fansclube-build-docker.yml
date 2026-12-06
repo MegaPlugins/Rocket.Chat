@@ -1,24 +1,14 @@
 name: FansClube - Build Docker Image
 
 on:
-  push:
-    branches:
-      - fansclube-webhook-bot-integration
-      - fansclube-bot-token-transfer
-      - fansclube-v28-token-only
-      - fansclube-v29-conversation-tools
-      - fansclube-v30-hidden-commands
-    paths-ignore:
-      - '**.md'
-      - 'yarn.lock'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: fansclube-docker-7-0-4
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
