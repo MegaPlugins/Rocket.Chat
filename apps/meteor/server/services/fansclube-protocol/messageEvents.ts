@@ -289,6 +289,7 @@ const conversationState = db.collection<{
 	lock?: string;
 	lockUntil?: Date;
 	language?: 'pt' | 'en' | 'es';
+	deviceLocale?: string;
 }>('rocketchat_fansclube_bot_conversation_state');
 
 async function resolveBotConversation(roomId: string, senderId: string) {
@@ -310,7 +311,12 @@ async function resolveBotConversation(roomId: string, senderId: string) {
 
 type ConversationOperation = 'open' | 'clear' | 'restart';
 
-async function operateBotConversation(roomId: string, senderId: string | null, operation: ConversationOperation) {
+function normalizeDeviceLocale(value: unknown): string | undefined {
+	if (typeof value !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/i.test(value)) return undefined;
+	return value.toLowerCase();
+}
+
+async function operateBotConversation(roomId: string, senderId: string | null, operation: ConversationOperation, deviceLocale?: string) {
 	check(roomId, String);
 	if (!senderId || !roomId || roomId.length > 256) throw new Meteor.Error('error-not-allowed');
 	const context = await resolveBotConversation(roomId, senderId);
@@ -336,6 +342,10 @@ async function operateBotConversation(roomId: string, senderId: string | null, o
 	try {
 		const state = await conversationState.findOne({ _id: key, lock });
 		if (!state) throw new Meteor.Error('error-fansclube-conversation-busy');
+		const locale = normalizeDeviceLocale(deviceLocale) || state.deviceLocale || sender.language;
+		if (normalizeDeviceLocale(deviceLocale)) {
+			await conversationState.updateOne({ _id: key, lock }, { $set: { deviceLocale: normalizeDeviceLocale(deviceLocale) } });
+		}
 		if (operation === 'open' && state.presented) return { dispatched: false };
 		let deleted = 0;
 		if (operation !== 'open') {
@@ -355,7 +365,7 @@ async function operateBotConversation(roomId: string, senderId: string | null, o
 			bot: { user_id: botId, username: bot.username || null, owner_user_id: record.ownerId },
 			conversation: { room_id: roomId, room_type: 'd', room_name: null, thread_id: null },
 			message: { id: eventId, text: '', created_at: null },
-			sender: { user_id: senderId, username: sender.username || null, locale: sender.language },
+			sender: { user_id: senderId, username: sender.username || null, locale },
 		};
 		const dispatched = await deliverBotMessageEvent(record, event, bot, room);
 		if (dispatched) await conversationState.updateOne({ _id: key, lock }, { $set: { presented: true } });
@@ -366,8 +376,8 @@ async function operateBotConversation(roomId: string, senderId: string | null, o
 }
 
 Meteor.methods({
-	async 'fansclubeBots.openConversation'(roomId: string) {
-		return operateBotConversation(roomId, Meteor.userId(), 'open');
+	async 'fansclubeBots.openConversation'(roomId: string, deviceLocale?: string) {
+		return operateBotConversation(roomId, Meteor.userId(), 'open', deviceLocale);
 	},
 	async 'fansclubeBots.clearConversation'(roomId: string) {
 		return operateBotConversation(roomId, Meteor.userId(), 'clear');
@@ -391,14 +401,9 @@ Meteor.methods({
 			await conversationState.updateOne({ _id: key }, { $set: { language: languageMatch[1].toLowerCase() as 'pt' | 'en' | 'es' } }, { upsert: true });
 		}
 		const savedState = await conversationState.findOne({ _id: key });
-		const language = languageMatch?.[1].toLowerCase() || savedState?.language || 'pt';
-		const prefix = /^!fc\s+(?:[1-9][0-9]{0,9}\s+)?/i.exec(text)?.[0] || '!fc ';
-		const body = text.replace(/^!fc\s+(?:[1-9][0-9]{0,9}\s+)?/i, '');
-		let dispatchedText = text;
-		if (/^(?:plans?|planos|comprar)$/i.test(body)) dispatchedText = prefix + 'plans:BR:' + language;
-		else if (/^(?:subscription|assinatura|my_subscription)$/i.test(body)) dispatchedText = prefix + 'subscription:BR:' + language;
-		else if (/^support$/i.test(body)) dispatchedText = prefix + 'support:' + language + ':BR';
 		const { record, sender, bot, botId } = context;
+		const locale = savedState?.deviceLocale || sender.language;
+		const dispatchedText = text;
 		const eventId = randomBytes(16).toString('hex');
 		const event: BotMessageEvent = {
 			protocol: PROTOCOL_VERSION,
@@ -410,7 +415,7 @@ Meteor.methods({
 			bot: { user_id: botId, username: bot.username || null, owner_user_id: record.ownerId },
 			conversation: { room_id: roomId, room_type: 'd', room_name: null, thread_id: null },
 			message: { id: eventId, text: dispatchedText, created_at: null },
-			sender: { user_id: senderId, username: sender.username || null, locale: sender.language },
+			sender: { user_id: senderId, username: sender.username || null, locale },
 		};
 		const dispatched = await deliverBotMessageEvent(record, event, bot, context.room);
 		if (!dispatched) throw new Meteor.Error('error-fansclube-webhook-delivery-failed');
