@@ -7,6 +7,7 @@ on:
       - fansclube-bot-token-transfer
       - fansclube-v28-token-only
       - fansclube-v29-conversation-tools
+      - fansclube-v30-hidden-commands
     paths-ignore:
       - '**.md'
       - 'yarn.lock'
