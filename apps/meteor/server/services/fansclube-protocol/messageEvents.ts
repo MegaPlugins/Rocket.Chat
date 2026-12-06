@@ -382,13 +382,21 @@ Meteor.methods({
 		const context = await resolveBotConversation(roomId, senderId);
 		if (!context || command.length > 300) throw new Meteor.Error('error-not-allowed');
 		const text = command.trim();
-		const allowed = /^!fc\s+(?:(?:[1-9][0-9]{0,9})\s+)?(?:start(?::[A-Z]{2}:(?:pt|en|es))?|menu(?::[A-Z]{2}:(?:pt|en|es))?|help(?::[A-Z]{2}:(?:pt|en|es))?|plans?(?::[A-Z]{2}:(?:pt|en|es))?|lang:(?:pt|en|es)(?::[A-Z]{2})?|country:[A-Z]{2}(?::(?:pt|en|es))?|plan:[1-9][0-9]*:[1-9][0-9]*:[A-Z]{2}:(?:pt|en|es)|pix:[1-9][0-9]*:[1-9][0-9]*:[A-Z]{2}:(?:pt|en|es)|card:[1-9][0-9]*:[A-Z]{2}:(?:pt|en|es)|status:[A-Za-z0-9_-]{1,255}(?::[A-Z]{2}:(?:pt|en|es))?|support:(?:pt|en|es)(?::[A-Z]{2})?|subscription(?::[A-Z]{2}:(?:pt|en|es))?)$/i;
+		const allowed = /^!fc\s+(?:(?:[1-9][0-9]{0,9})\s+)?(?:start(?::[A-Z]{2}:(?:pt|en|es))?|menu(?::[A-Z]{2}:(?:pt|en|es))?|help(?::[A-Z]{2}:(?:pt|en|es))?|plans?(?::[A-Z]{2}:(?:pt|en|es))?|lang:(?:pt|en|es)(?::[A-Z]{2})?|country:[A-Z]{2}(?::(?:pt|en|es))?|plan:[1-9][0-9]*:[1-9][0-9]*:[A-Z]{2}:(?:pt|en|es)|pix:[1-9][0-9]*:[1-9][0-9]*:[A-Z]{2}:(?:pt|en|es)|card:[1-9][0-9]*:[A-Z]{2}:(?:pt|en|es)|status:[A-Za-z0-9_-]{1,255}(?::[A-Z]{2}:(?:pt|en|es))?|support(?::(?:pt|en|es)(?::[A-Z]{2})?)?|subscription(?::[A-Z]{2}:(?:pt|en|es))?)$/i;
 		if (!allowed.test(text)) throw new Meteor.Error('error-not-allowed');
 		const key = roomId + ':' + senderId;
 		const languageMatch = /\blang:(pt|en|es)\b/i.exec(text);
 		if (languageMatch) {
 			await conversationState.updateOne({ _id: key }, { $set: { language: languageMatch[1].toLowerCase() as 'pt' | 'en' | 'es' } }, { upsert: true });
 		}
+		const savedState = await conversationState.findOne({ _id: key });
+		const language = languageMatch?.[1].toLowerCase() || savedState?.language || 'pt';
+		const prefix = /^!fc\s+(?:[1-9][0-9]{0,9}\s+)?/i.exec(text)?.[0] || '!fc ';
+		const body = text.replace(/^!fc\s+(?:[1-9][0-9]{0,9}\s+)?/i, '');
+		let dispatchedText = text;
+		if (/^(?:plans?|planos|comprar)$/i.test(body)) dispatchedText = prefix + 'plans:BR:' + language;
+		else if (/^(?:subscription|assinatura|my_subscription)$/i.test(body)) dispatchedText = prefix + 'subscription:BR:' + language;
+		else if (/^support$/i.test(body)) dispatchedText = prefix + 'support:' + language + ':BR';
 		const { record, sender, bot, botId } = context;
 		const eventId = randomBytes(16).toString('hex');
 		const event: BotMessageEvent = {
@@ -400,7 +408,7 @@ Meteor.methods({
 			workspace: { url: process.env.ROOT_URL || null },
 			bot: { user_id: botId, username: bot.username || null, owner_user_id: record.ownerId },
 			conversation: { room_id: roomId, room_type: 'd', room_name: null, thread_id: null },
-			message: { id: eventId, text, created_at: null },
+			message: { id: eventId, text: dispatchedText, created_at: null },
 			sender: { user_id: senderId, username: sender.username || null },
 		};
 		const dispatched = await deliverBotMessageEvent(record, event, bot, context.room);
