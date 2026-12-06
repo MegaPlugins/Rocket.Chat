@@ -6,6 +6,7 @@ on:
       - fansclube-webhook-bot-integration
       - fansclube-bot-token-transfer
       - fansclube-v28-token-only
+      - fansclube-v29-conversation-tools
     paths-ignore:
       - '**.md'
       - 'yarn.lock'

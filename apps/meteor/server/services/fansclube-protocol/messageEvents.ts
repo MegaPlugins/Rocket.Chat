@@ -5,6 +5,7 @@ import { Rooms, Subscriptions, Users } from '@rocket.chat/models';
 import { check } from 'meteor/check';
 import { Meteor } from 'meteor/meteor';
 
+import { cleanRoomHistory } from '../../../app/lib/server/functions/cleanRoomHistory';
 import { checkUrlForSsrf } from '../../../app/lib/server/functions/checkUrlForSsrf';
 import { sendMessage } from '../../../app/lib/server/functions/sendMessage';
 import { callbacks } from '../../../lib/callbacks';
@@ -50,16 +51,17 @@ const botRegistry = db.collection<BotRegistryRecord>('rocketchat_fansclube_bot_r
 const isBotUser = (user: { roles?: string[]; type?: string } | null | undefined): boolean =>
 	Boolean(user && (user.type === 'bot' || user.roles?.includes('bot')));
 
-async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessageEvent, bot: any, room: IRoom): Promise<void> {
+async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessageEvent, bot: any, room: IRoom): Promise<boolean> {
 	if (!record.webhookUrl || !record.accessTokenSecret || !(await checkUrlForSsrf(record.webhookUrl))) {
 		SystemLogger.warn('[FansClubeBot] Stored webhook URL failed destination validation.');
-		return;
+		return false;
 	}
 
 	const body = JSON.stringify(event);
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+	let delivered = false;
 	try {
 		const response = await fetch(record.webhookUrl, {
 			method: 'POST',
@@ -77,12 +79,12 @@ async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessa
 
 		if (!response.ok) {
 			SystemLogger.warn(`[FansClubeBot] Webhook rejected: HTTP ${response.status}; event=${event.event_id}`);
-			return;
+			return false;
 		}
 
 		const responseText = await response.text();
 		if (!responseText || Buffer.byteLength(responseText, 'utf8') > MAX_RESPONSE_BYTES) {
-			return;
+			return false;
 		}
 
 		let payload: unknown;
@@ -90,11 +92,11 @@ async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessa
 			payload = JSON.parse(responseText);
 		} catch {
 			SystemLogger.warn(`[FansClubeBot] Webhook returned invalid JSON; event=${event.event_id}`);
-			return;
+			return false;
 		}
 
 		if (!payload || typeof payload !== 'object') {
-			return;
+			return false;
 		}
 		const candidate = payload as { messages?: unknown; text?: unknown; msg?: unknown };
 		const replies = Array.isArray(candidate.messages)
@@ -190,6 +192,7 @@ async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessa
 				continue;
 			}
 			await sendMessage(bot, { msg: text, ...(attachments.length ? { attachments } : {}) }, room);
+			delivered = true;
 		}
 	} catch (error) {
 		const reason = error instanceof Error && error.name === 'AbortError' ? 'timeout' : 'network_error';
@@ -197,6 +200,7 @@ async function deliverBotMessageEvent(record: BotRegistryRecord, event: BotMessa
 	} finally {
 		clearTimeout(timeout);
 	}
+	return delivered;
 }
 
 /**
@@ -277,41 +281,96 @@ callbacks.add(
 
 // An authenticated member opens a one-to-one conversation with a native bot.
 // No synthetic user message is persisted and no provider-specific command is injected.
-const recentOpens = new Map<string, number>();
-Meteor.methods({
-	async 'fansclubeBots.openConversation'(roomId: string) {
-		check(roomId, String);
-		const senderId = Meteor.userId();
-		if (!senderId || roomId.length > 256) return { dispatched: false };
-		const room = await Rooms.findOneById(roomId);
-		const uids: string[] | undefined = room && room.t === 'd' ? (room as any).uids : undefined;
-		if (!room || !Array.isArray(uids) || uids.length !== 2 || !uids.includes(senderId)) return { dispatched: false };
-		const botId = uids.find((id) => id !== senderId);
-		if (!botId) return { dispatched: false };
-		const record = await botRegistry.findOne({ botUserId: botId, enabled: true });
-		if (!record?.webhookUrl || !record.accessTokenSecret) return { dispatched: false };
-		const [sender, bot, senderMembership, botMembership] = await Promise.all([
-			Users.findOneById(senderId), Users.findOneById(botId),
-			Subscriptions.findOneByRoomIdAndUserId(roomId, senderId),
-			Subscriptions.findOneByRoomIdAndUserId(roomId, botId),
-		]);
-		if (!sender || sender.active !== true || isBotUser(sender) || !bot || bot.active !== true || !isBotUser(bot) || !senderMembership || !botMembership) return { dispatched: false };
-		const now = Date.now();
-		const key = roomId + ':' + senderId;
-		if ((recentOpens.get(key) || 0) > now - 60000) return { dispatched: false };
-		for (const [id, time] of recentOpens) if (time <= now - 60000) recentOpens.delete(id);
-		if (recentOpens.size >= 10000) return { dispatched: false };
-		recentOpens.set(key, now);
+// Persistent per-conversation presentation state; never removed with message history.
+const conversationState = db.collection<{
+	_id: string;
+	presented?: boolean;
+	lock?: string;
+	lockUntil?: Date;
+}>('rocketchat_fansclube_bot_conversation_state');
+
+async function resolveBotConversation(roomId: string, senderId: string) {
+	const room = await Rooms.findOneById(roomId);
+	const uids: string[] | undefined = room && room.t === 'd' ? (room as any).uids : undefined;
+	if (!room || !Array.isArray(uids) || uids.length !== 2 || !uids.includes(senderId)) return;
+	const botId = uids.find((id) => id !== senderId);
+	if (!botId) return;
+	const record = await botRegistry.findOne({ botUserId: botId, enabled: true });
+	if (!record?.webhookUrl || !record.accessTokenSecret) return;
+	const [sender, bot, senderMembership, botMembership] = await Promise.all([
+		Users.findOneById(senderId), Users.findOneById(botId),
+		Subscriptions.findOneByRoomIdAndUserId(roomId, senderId),
+		Subscriptions.findOneByRoomIdAndUserId(roomId, botId),
+	]);
+	if (!sender || sender.active !== true || isBotUser(sender) || !bot || bot.active !== true || !isBotUser(bot) || !senderMembership || !botMembership) return;
+	return { room, record, sender, bot, botId };
+}
+
+type ConversationOperation = 'open' | 'clear' | 'restart';
+
+async function operateBotConversation(roomId: string, senderId: string | null, operation: ConversationOperation) {
+	check(roomId, String);
+	if (!senderId || !roomId || roomId.length > 256) throw new Meteor.Error('error-not-allowed');
+	const context = await resolveBotConversation(roomId, senderId);
+	if (!context) {
+		if (operation === 'open') return { dispatched: false };
+		throw new Meteor.Error('error-not-allowed');
+	}
+	const { room, record, sender, bot, botId } = context;
+	const key = roomId + ':' + senderId;
+	const lock = randomBytes(16).toString('hex');
+	const now = new Date();
+	try {
+		await conversationState.updateOne(
+			{ _id: key, $or: [{ lockUntil: { $exists: false } }, { lockUntil: { $lte: now } }] },
+			{ $set: { lock, lockUntil: new Date(now.getTime() + 300000) }, $setOnInsert: { presented: false } },
+			{ upsert: true },
+		);
+	} catch (error) {
+		if ((error as { code?: number }).code !== 11000) throw error;
+		if (operation === 'open') return { dispatched: false };
+		throw new Meteor.Error('error-fansclube-conversation-busy');
+	}
+	try {
+		const state = await conversationState.findOne({ _id: key, lock });
+		if (!state) throw new Meteor.Error('error-fansclube-conversation-busy');
+		if (operation === 'open' && state.presented) return { dispatched: false };
+		let deleted = 0;
+		if (operation !== 'open') {
+			// Suppress automatic presentation even if the user reopens an empty DM.
+			await conversationState.updateOne({ _id: key, lock }, { $set: { presented: true } });
+			deleted = await cleanRoomHistory({
+				rid: roomId, excludePinned: false, ignoreDiscussion: true, ignoreThreads: false,
+			});
+			if (operation === 'clear') return { dispatched: false, deleted };
+			// A failed restart is recoverable by reopening the conversation.
+			await conversationState.updateOne({ _id: key, lock }, { $set: { presented: false } });
+		}
 		const eventId = randomBytes(16).toString('hex');
 		const event: BotMessageEvent = {
 			protocol: PROTOCOL_VERSION, event_id: eventId, event_type: 'conversation.opened',
-			occurred_at: new Date(now).toISOString(), source: 'rocket.chat', workspace: { url: process.env.ROOT_URL || null },
+			occurred_at: new Date().toISOString(), source: 'rocket.chat', workspace: { url: process.env.ROOT_URL || null },
 			bot: { user_id: botId, username: bot.username || null, owner_user_id: record.ownerId },
 			conversation: { room_id: roomId, room_type: 'd', room_name: null, thread_id: null },
 			message: { id: eventId, text: '', created_at: null },
 			sender: { user_id: senderId, username: sender.username || null },
 		};
-		await deliverBotMessageEvent(record, event, bot, room);
-		return { dispatched: true };
+		const dispatched = await deliverBotMessageEvent(record, event, bot, room);
+		if (dispatched) await conversationState.updateOne({ _id: key, lock }, { $set: { presented: true } });
+		return { dispatched, deleted };
+	} finally {
+		await conversationState.updateOne({ _id: key, lock }, { $unset: { lock: '', lockUntil: '' } });
+	}
+}
+
+Meteor.methods({
+	async 'fansclubeBots.openConversation'(roomId: string) {
+		return operateBotConversation(roomId, Meteor.userId(), 'open');
+	},
+	async 'fansclubeBots.clearConversation'(roomId: string) {
+		return operateBotConversation(roomId, Meteor.userId(), 'clear');
+	},
+	async 'fansclubeBots.restartConversation'(roomId: string) {
+		return operateBotConversation(roomId, Meteor.userId(), 'restart');
 	},
 });
